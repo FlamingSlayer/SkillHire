@@ -3,6 +3,7 @@ const WorkerProfile = require('../models/WorkerProfile');
 const EmployerProfile = require('../models/EmployerProfile');
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('../utils/jwt');
 const { asyncHandler, apiResponse } = require('../utils/helpers');
+const { isSmtpConfigured, sendPasswordResetEmail } = require('../services/email.service');
 const crypto = require('crypto');
 
 /**
@@ -210,8 +211,14 @@ const forgotPassword = asyncHandler(async (req, res) => {
   user.resetPasswordExpire = Date.now() + 30 * 60 * 1000; // 30 minutes
   await user.save({ validateBeforeSave: false });
 
-  const isDevDemo = process.env.NODE_ENV !== 'production' && !process.env.SMTP_HOST;
-  if (isDevDemo) {
+  const isDevDemo = process.env.NODE_ENV !== 'production' && !isSmtpConfigured();
+  if (isSmtpConfigured()) {
+    try {
+      await sendPasswordResetEmail(normalizedEmail, resetToken);
+    } catch (mailErr) {
+      console.error('Failed to send reset email:', mailErr.message);
+    }
+  } else if (isDevDemo) {
     console.log(`Password reset token for ${normalizedEmail}: ${resetToken}`);
   }
   apiResponse(

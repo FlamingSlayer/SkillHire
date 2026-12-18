@@ -2,6 +2,8 @@ const Escrow = require('../models/Escrow');
 const EmployerProfile = require('../models/EmployerProfile');
 const WorkerProfile = require('../models/WorkerProfile');
 const Job = require('../models/Job');
+const JobAssignment = require('../models/JobAssignment');
+const Dispute = require('../models/Dispute');
 const { createNotification } = require('./notification.service');
 
 /**
@@ -189,8 +191,67 @@ const refundEscrow = async (jobId, reason = 'Job cancelled or dispute resolved i
   }
 };
 
+/**
+ * Automatically release held escrows whose 48-hour protection window has elapsed without an active dispute
+ */
+const processAutoReleaseEscrows = async (now = new Date()) => {
+  const overdueEscrows = await Escrow.find({
+    status: 'held',
+    autoReleaseAt: { $lte: now },
+  }).limit(50);
+
+  let releasedCount = 0;
+  for (const escrow of overdueEscrows) {
+    const activeDispute = await Dispute.exists({
+      jobId: escrow.jobId,
+      status: { $in: ['open', 'investigating'] },
+    });
+    if (activeDispute) continue;
+
+    const released = await releaseEscrow(escrow.jobId, escrow.workerId);
+    if (!released) continue;
+
+    releasedCount++;
+
+    await JobAssignment.findOneAndUpdate(
+      { jobId: escrow.jobId, workerId: escrow.workerId, status: { $ne: 'completed' } },
+      { status: 'completed', completedAt: new Date() }
+    );
+
+    const remainingActive = await JobAssignment.countDocuments({
+      jobId: escrow.jobId,
+      status: { $ne: 'completed' },
+    });
+    if (remainingActive === 0) {
+      await Job.findByIdAndUpdate(escrow.jobId, { status: 'completed' });
+    }
+  }
+
+  return releasedCount;
+};
+
+let autoReleaseTimer = null;
+
+/**
+ * Start background scheduler checking due escrow auto-releases
+ */
+const startEscrowScheduler = (intervalMs = 15 * 60 * 1000) => {
+  if (autoReleaseTimer) return autoReleaseTimer;
+  autoReleaseTimer = setInterval(() => {
+    processAutoReleaseEscrows().catch((err) => {
+      console.warn('Escrow auto-release check error:', err.message);
+    });
+  }, intervalMs);
+  if (typeof autoReleaseTimer.unref === 'function') {
+    autoReleaseTimer.unref();
+  }
+  return autoReleaseTimer;
+};
+
 module.exports = {
   holdEscrow,
   releaseEscrow,
   refundEscrow,
+  processAutoReleaseEscrows,
+  startEscrowScheduler,
 };

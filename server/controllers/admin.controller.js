@@ -7,6 +7,7 @@ const Report = require('../models/Report');
 const WorkerProfile = require('../models/WorkerProfile');
 const EmployerProfile = require('../models/EmployerProfile');
 const { asyncHandler, apiResponse, paginate, escapeRegex } = require('../utils/helpers');
+const { REPORT_STATUS } = require('../config/constants');
 const { updateWorkerReputation, updateEmployerReputation } = require('../services/reputation.service');
 const { refundEscrow } = require('../services/escrow.service');
 
@@ -108,7 +109,7 @@ const getReports = asyncHandler(async (req, res) => {
 // Handle report
 const handleReport = asyncHandler(async (req, res) => {
   const { status, adminNotes } = req.body;
-  if (!['pending', 'reviewed', 'resolved', 'dismissed'].includes(status)) {
+  if (!Object.values(REPORT_STATUS).includes(status)) {
     return apiResponse(res, 400, false, 'Invalid report status');
   }
   const report = await Report.findByIdAndUpdate(

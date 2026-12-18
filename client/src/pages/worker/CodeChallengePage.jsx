@@ -14,12 +14,24 @@ export default function CodeChallengePage() {
   const [challenges, setChallenges] = useState([]);
   const [selectedChallenge, setSelectedChallenge] = useState(null);
   const [code, setCode] = useState('');
+  const [language, setLanguage] = useState('javascript');
+  const [languages, setLanguages] = useState([
+    { id: 'javascript', label: 'JavaScript (Node.js)', extension: 'js', available: true, runner: 'node:vm' },
+  ]);
   const [isRunning, setIsRunning] = useState(false);
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchChallenges();
+    practicalChallengeAPI
+      .getLanguages()
+      .then((res) => {
+        if (Array.isArray(res.data?.data?.languages) && res.data.data.languages.length > 0) {
+          setLanguages(res.data.data.languages);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const fetchChallenges = async () => {
@@ -56,7 +68,7 @@ export default function CodeChallengePage() {
     setResults(null);
 
     try {
-      const res = await practicalChallengeAPI.execute(selectedChallenge._id, code);
+      const res = await practicalChallengeAPI.execute(selectedChallenge._id, code, language);
       const data = res.data.data;
       setResults(data);
 
@@ -100,7 +112,7 @@ export default function CodeChallengePage() {
           </div>
           <div className="flex items-center gap-2 self-start md:self-center">
             <span className="font-mono text-xs text-muted-foreground bg-secondary px-3 py-1.5 rounded-sm border border-border">
-              Isolated VM Sandbox
+              {languages.some((l) => l.runner?.includes('judge0')) ? 'Judge0 + Node VM Sandbox' : 'Isolated Node VM Sandbox'}
             </span>
           </div>
         </div>
@@ -180,10 +192,26 @@ export default function CodeChallengePage() {
 
                 {/* Editor Card */}
                 <Card className="border-border bg-card overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-2.5 bg-secondary/40 border-b border-border text-xs">
-                    <div className="flex items-center gap-2 font-mono text-muted-foreground">
-                      <Terminal size={14} className="text-primary" />
-                      <span>solution.js</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-secondary/40 border-b border-border text-xs">
+                    <div className="flex items-center gap-3 font-mono text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <Terminal size={14} className="text-primary" />
+                        <span>
+                          solution.{languages.find((l) => l.id === language)?.extension || 'js'}
+                        </span>
+                      </div>
+                      <select
+                        aria-label="Runtime language"
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
+                        className="h-7 rounded border border-border bg-card px-2 text-xs font-sans text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        {languages.map((lang) => (
+                          <option key={lang.id} value={lang.id} disabled={!lang.available}>
+                            {lang.label}{!lang.available ? ' (Configure Judge0)' : ''}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div className="flex items-center gap-2">
                       <CopyButton text={code} label="Copy code" />

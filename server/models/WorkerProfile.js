@@ -48,6 +48,8 @@ const workerProfileSchema = new mongoose.Schema(
     timelinessScore: { type: Number, default: 0, min: 0, max: 5 },
     reliabilityScore: { type: Number, default: 0, min: 0, max: 100 },
     profileCompleteness: { type: Number, default: 0, min: 0, max: 100 },
+    decayedFeedbackScore: { type: Number, default: 50, min: 0, max: 100 },
+    decayedFeedbackUpdatedAt: { type: Date, default: null },
 
     // Financial Wallet & Escrow
     walletBalance: { type: Number, default: 0, min: 0 },

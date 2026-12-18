@@ -81,18 +81,23 @@ SkillHire/
 │   ├── src/
 │   │   ├── components/      # Shared UI and layout components
 │   │   ├── context/         # Authentication and theme state
-│   │   ├── pages/           # Public and role-based pages
+│   │   ├── pages/           # Lazy-loaded public and role-based pages
 │   │   └── services/        # API client
-│   └── tests/               # Playwright end-to-end tests
+│   ├── tests/               # Playwright end-to-end tests
+│   ├── Dockerfile
+│   └── nginx.conf
 ├── server/                  # Express API
+│   ├── benchmarks/          # Reproducible invariant, ranking & latency suite
 │   ├── config/              # Database and application configuration
 │   ├── controllers/         # Request handlers
 │   ├── middleware/          # Authentication and error middleware
 │   ├── models/              # Mongoose models
 │   ├── routes/              # API route definitions
 │   ├── seeders/             # Development seed data
-│   └── services/            # Business logic
+│   ├── services/            # Business logic (matching, decay, escrow, codeRunner, payment, email)
+│   └── Dockerfile
 ├── .gitignore
+├── docker-compose.yml       # Single-command MongoDB + API + Nginx client stack
 ├── DESIGN.md                # UI design system
 └── README.md
 ```
@@ -145,7 +150,7 @@ On macOS/Linux:
 cp .env.example .env
 ```
 
-Edit `server/.env` and replace the example JWT secrets with unique, private values. Set `MONGODB_URI` if you want to use a local or hosted MongoDB instance. Never commit `.env` or put real credentials in issues or pull requests.
+Edit `server/.env` and replace the example JWT secrets with unique, private values. Set `MONGODB_URI` if you want to use a local or hosted MongoDB instance. Optional adapters (`SMTP_*` email, `JUDGE0_*` multi-language runner, and `RAZORPAY_*` escrow checkout) automatically use clean local fallbacks when omitted in development. Never commit `.env` or put real credentials in issues or pull requests.
 
 ### 4️⃣ Start the API Server
 
@@ -171,7 +176,7 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ## 📚 API Documentation
 
-The API is served under `/api`. The main route groups include authentication, workers, employers, skills, assessments, jobs, applications, feedback, matching, notifications, chat, portfolio, bookmarks, analytics, disputes, leaderboard, escrow, and practical challenges.
+The API is served under `/api`. The main route groups include authentication, workers, employers, skills, assessments, jobs, applications, feedback, matching, notifications, admin (including reports moderation), chat, portfolio, endorsements, bookmarks, analytics, disputes, leaderboard, escrow, and practical challenges.
 
 ### Authentication Endpoints
 
@@ -200,7 +205,13 @@ See `server/server.js` and the corresponding files in `server/routes/` for the f
 
 ---
 
-## 🧪 Testing and Build
+## 🧪 Testing, Benchmarks, and Build
+
+From the `server` directory (run invariant, ranking, and latency checks):
+
+```bash
+npm run benchmark
+```
 
 From the `client` directory:
 
@@ -210,6 +221,19 @@ npm run test:e2e
 ```
 
 The end-to-end suite expects the API and Vite development server to be running, with the development database seeded with sample users and data. For a fresh setup, start the API first and then run the client tests. Playwright may require browser installation on a new machine; see the [Playwright installation guide](https://playwright.dev/docs/intro#installing-playwright).
+
+---
+
+## 🐳 Docker Compose
+
+To run MongoDB, the Express API, and the Nginx-served React client together:
+
+```bash
+docker compose up --build
+```
+
+- Client UI: [http://localhost:8080](http://localhost:8080)
+- API Health: [http://localhost:5000/api/health](http://localhost:5000/api/health)
 
 ---
 

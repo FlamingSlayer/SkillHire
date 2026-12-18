@@ -2,6 +2,7 @@ const WorkerProfile = require('../models/WorkerProfile');
 const EmployerProfile = require('../models/EmployerProfile');
 const Feedback = require('../models/Feedback');
 const JobAssignment = require('../models/JobAssignment');
+const { calculateDecayedFeedback } = require('./feedbackDecay.service');
 
 /**
  * Recalculate and update worker reputation after new feedback
@@ -65,6 +66,10 @@ const updateWorkerReputation = async (workerId) => {
       ? Math.round((onTimeCount / totalCompleted) * 100)
       : 0;
 
+    const decayed = await calculateDecayedFeedback(workerId);
+    profile.decayedFeedbackScore = Math.round(decayed * 100) / 100;
+    profile.decayedFeedbackUpdatedAt = new Date();
+
     await profile.save();
     return profile;
   } catch (error) {
@@ -102,6 +107,10 @@ const updateEmployerReputation = async (employerId) => {
     profile.paymentReliability = paymentCount > 0 ? Math.round((totalPayment / paymentCount) * 10) / 10 : 0;
     profile.professionalism = profCount > 0 ? Math.round((totalProf / profCount) * 10) / 10 : 0;
     profile.overallRating = count > 0 ? Math.round((totalOverall / count) * 10) / 10 : 0;
+
+    const decayed = await calculateDecayedFeedback(workerId);
+    profile.decayedFeedbackScore = Math.round(decayed * 100) / 100;
+    profile.decayedFeedbackUpdatedAt = new Date();
 
     await profile.save();
     return profile;

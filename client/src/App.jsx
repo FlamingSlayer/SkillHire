@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { captureUtmParams, trackEvent } from '@/lib/utm';
@@ -7,56 +7,72 @@ import CookieBanner from '@/components/common/CookieBanner';
 import BackToTopButton from '@/components/common/BackToTopButton';
 import FloatingContactButton from '@/components/common/FloatingContactButton';
 
-// Layouts
+// Layouts & Primary Landing
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import LandingPage from '@/pages/LandingPage';
+
+const lazyNamed = (loader, exportName) =>
+  lazy(() => loader().then((module) => ({ default: module[exportName] })));
 
 // Public Pages
-import LandingPage from '@/pages/LandingPage';
-import LoginPage from '@/pages/auth/LoginPage';
-import RegisterPage from '@/pages/auth/RegisterPage';
-import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
-import ResetPasswordPage from '@/pages/auth/ResetPasswordPage';
-import PrivacyPolicyPage from '@/pages/PrivacyPolicyPage';
-import TermsPage from '@/pages/TermsPage';
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'));
+const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage'));
+const TermsPage = lazy(() => import('@/pages/TermsPage'));
 
 // Shared Pages
-import ChatPage from '@/pages/ChatPage';
-import LeaderboardPage from '@/pages/LeaderboardPage';
-import DisputePage from '@/pages/DisputePage';
-import NotificationsPage from '@/pages/NotificationsPage';
+const ChatPage = lazy(() => import('@/pages/ChatPage'));
+const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage'));
+const DisputePage = lazy(() => import('@/pages/DisputePage'));
+const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'));
+const WalletEscrowPage = lazy(() => import('@/pages/WalletEscrowPage'));
 
 // Worker Pages
-import WorkerDashboard from '@/pages/worker/DashboardPage';
-import WorkerProfilePage from '@/pages/worker/ProfilePage';
-import WorkerSkillsPage from '@/pages/worker/SkillsPage';
-import { AssessmentListPage, TakeAssessmentPage } from '@/pages/worker/AssessmentPages';
-import { JobDiscoveryPage, JobDetailPage } from '@/pages/worker/JobPages';
-import { WorkerApplicationsPage } from '@/pages/worker/ApplicationsPage';
-import ActiveJobsPage from '@/pages/worker/ActiveJobsPage';
-import CompletedJobsPage from '@/pages/worker/CompletedJobsPage';
-import { ProofOfWorkPage } from '@/pages/worker/ProofOfWorkPage';
-import PortfolioPage from '@/pages/worker/PortfolioPage';
-import WorkerAnalyticsPage from '@/pages/worker/AnalyticsPage';
-import BookmarksPage from '@/pages/worker/BookmarksPage';
-import SkillGapPage from '@/pages/worker/SkillGapPage';
-import CodeChallengePage from '@/pages/worker/CodeChallengePage';
-import WalletEscrowPage from '@/pages/WalletEscrowPage';
+const WorkerDashboard = lazy(() => import('@/pages/worker/DashboardPage'));
+const WorkerProfilePage = lazy(() => import('@/pages/worker/ProfilePage'));
+const WorkerSkillsPage = lazy(() => import('@/pages/worker/SkillsPage'));
+const AssessmentListPage = lazyNamed(() => import('@/pages/worker/AssessmentPages'), 'AssessmentListPage');
+const TakeAssessmentPage = lazyNamed(() => import('@/pages/worker/AssessmentPages'), 'TakeAssessmentPage');
+const JobDiscoveryPage = lazyNamed(() => import('@/pages/worker/JobPages'), 'JobDiscoveryPage');
+const JobDetailPage = lazyNamed(() => import('@/pages/worker/JobPages'), 'JobDetailPage');
+const WorkerApplicationsPage = lazyNamed(() => import('@/pages/worker/ApplicationsPage'), 'WorkerApplicationsPage');
+const ActiveJobsPage = lazy(() => import('@/pages/worker/ActiveJobsPage'));
+const CompletedJobsPage = lazy(() => import('@/pages/worker/CompletedJobsPage'));
+const ProofOfWorkPage = lazyNamed(() => import('@/pages/worker/ProofOfWorkPage'), 'ProofOfWorkPage');
+const PortfolioPage = lazy(() => import('@/pages/worker/PortfolioPage'));
+const WorkerAnalyticsPage = lazy(() => import('@/pages/worker/AnalyticsPage'));
+const BookmarksPage = lazy(() => import('@/pages/worker/BookmarksPage'));
+const SkillGapPage = lazy(() => import('@/pages/worker/SkillGapPage'));
+const CodeChallengePage = lazy(() => import('@/pages/worker/CodeChallengePage'));
 
 // Employer Pages
-import EmployerDashboard from '@/pages/employer/DashboardPage';
-import EmployerProfilePage from '@/pages/employer/EmployerProfilePage';
-import { PostJobPage, EmployerMyJobsPage } from '@/pages/employer/PostJobPage';
-import { EmployerApplicationsPage, RecommendedWorkersPage } from '@/pages/employer/ApplicationsPage';
-import EmployerActiveProjectsPage from '@/pages/employer/EmployerActiveProjectsPage';
-import EmployerAnalyticsPage from '@/pages/employer/AnalyticsPage';
+const EmployerDashboard = lazy(() => import('@/pages/employer/DashboardPage'));
+const EmployerProfilePage = lazy(() => import('@/pages/employer/EmployerProfilePage'));
+const PostJobPage = lazyNamed(() => import('@/pages/employer/PostJobPage'), 'PostJobPage');
+const EmployerMyJobsPage = lazyNamed(() => import('@/pages/employer/PostJobPage'), 'EmployerMyJobsPage');
+const EmployerApplicationsPage = lazyNamed(() => import('@/pages/employer/ApplicationsPage'), 'EmployerApplicationsPage');
+const RecommendedWorkersPage = lazyNamed(() => import('@/pages/employer/ApplicationsPage'), 'RecommendedWorkersPage');
+const EmployerActiveProjectsPage = lazy(() => import('@/pages/employer/EmployerActiveProjectsPage'));
+const EmployerAnalyticsPage = lazy(() => import('@/pages/employer/AnalyticsPage'));
 
 // Admin Pages
-import AdminDashboard from '@/pages/admin/DashboardPage';
-import { AdminUserManagementPage, AdminSkillManagementPage } from '@/pages/admin/UserManagementPage';
-import AdminJobsManagementPage from '@/pages/admin/JobsManagementPage';
-import AdminAssessmentsPage from '@/pages/admin/AssessmentsPage';
-import AdminReportsPage from '@/pages/admin/ReportsPage';
-import AdminDisputesPage from '@/pages/admin/DisputesPage';
+const AdminDashboard = lazy(() => import('@/pages/admin/DashboardPage'));
+const AdminUserManagementPage = lazyNamed(() => import('@/pages/admin/UserManagementPage'), 'AdminUserManagementPage');
+const AdminSkillManagementPage = lazyNamed(() => import('@/pages/admin/UserManagementPage'), 'AdminSkillManagementPage');
+const AdminJobsManagementPage = lazy(() => import('@/pages/admin/JobsManagementPage'));
+const AdminAssessmentsPage = lazy(() => import('@/pages/admin/AssessmentsPage'));
+const AdminReportsPage = lazy(() => import('@/pages/admin/ReportsPage'));
+const AdminDisputesPage = lazy(() => import('@/pages/admin/DisputesPage'));
+
+function RouteLoader() {
+  return (
+    <div className="flex items-center justify-center min-h-[50vh]">
+      <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+    </div>
+  );
+}
 
 // Protected Route Guard
 function ProtectedRoute({ children, allowedRoles }) {
@@ -95,7 +111,8 @@ export default function App() {
         Skip to main content
       </a>
       <ScrollProgressBar />
-      <Routes>
+      <Suspense fallback={<RouteLoader />}>
+        <Routes>
       {/* Public Routes */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
@@ -193,9 +210,10 @@ export default function App() {
         <Route index element={<NotificationsPage />} />
       </Route>
 
-      {/* Fallback */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      </Suspense>
       <CookieBanner />
       <BackToTopButton />
       <FloatingContactButton />

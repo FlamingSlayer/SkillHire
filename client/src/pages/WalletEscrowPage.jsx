@@ -18,10 +18,14 @@ export default function WalletEscrowPage() {
     escrowHeld: 0,
     transactions: [],
     currency: '₹',
+    gateway: { gateway: 'sandbox', configured: false },
   });
   const [loading, setLoading] = useState(true);
   const [confirmReleaseJobId, setConfirmReleaseJobId] = useState(null);
   const [releasing, setReleasing] = useState(false);
+  const [walletActionAmount, setWalletActionAmount] = useState('1000');
+  const [payoutDestination, setPayoutDestination] = useState('UPI / Bank Account');
+  const [processingWalletAction, setProcessingWalletAction] = useState(false);
 
   useEffect(() => {
     fetchWallet();
@@ -51,6 +55,74 @@ export default function WalletEscrowPage() {
       toast.error(err.response?.data?.message || 'Could not release escrow');
     } finally {
       setReleasing(false);
+    }
+  };
+
+  const handleEmployerTopUp = async (e) => {
+    e.preventDefault();
+    const amount = Number(walletActionAmount);
+    if (!Number.isFinite(amount) || amount < 100) {
+      toast.error('Enter an amount of at least ₹100');
+      return;
+    }
+    setProcessingWalletAction(true);
+    try {
+      const orderRes = await escrowAPI.createTopUpOrder(amount);
+      const order = orderRes.data?.data;
+
+      if (order?.mode === 'razorpay' && window.Razorpay) {
+        const rzp = new window.Razorpay({
+          key: order.keyId,
+          amount: order.amountPaise,
+          currency: order.currency,
+          name: 'SkillHire Escrow',
+          description: 'Employer Operating Wallet Top-Up',
+          order_id: order.orderId,
+          handler: async (response) => {
+            await escrowAPI.verifyTopUp({
+              orderId: response.razorpay_order_id,
+              paymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature,
+              amount,
+            });
+            toast.success(`₹${amount.toLocaleString()} credited to operating wallet.`);
+            fetchWallet();
+          },
+        });
+        rzp.open();
+        return;
+      }
+
+      await escrowAPI.verifyTopUp({
+        orderId: order.orderId,
+        paymentId: `pay_sandbox_${Date.now()}`,
+        amount,
+      });
+      toast.success(`₹${amount.toLocaleString()} added to operating wallet (sandbox mode).`);
+      fetchWallet();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Top-up failed');
+    } finally {
+      setProcessingWalletAction(false);
+    }
+  };
+
+  const handleWorkerWithdraw = async (e) => {
+    e.preventDefault();
+    const amount = Number(walletActionAmount);
+    if (!Number.isFinite(amount) || amount < 100) {
+      toast.error('Minimum withdrawal is ₹100');
+      return;
+    }
+    setProcessingWalletAction(true);
+    try {
+      const res = await escrowAPI.withdraw({ amount, destination: payoutDestination });
+      toast.success(res.data?.message || 'Withdrawal requested');
+      fetchWallet();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Withdrawal failed');
+    } finally {
+      setProcessingWalletAction(false);
     }
   };
 
@@ -140,6 +212,64 @@ export default function WalletEscrowPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Wallet Top-Up / Withdrawal Controls */}
+      {(user?.role === 'employer' || user?.role === 'worker') && (
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-base font-semibold">
+                {user.role === 'employer' ? 'Add Operating Funds' : 'Withdraw Cleared Earnings'}
+              </CardTitle>
+              <Badge variant="outline" className="text-xs font-mono">
+                Gateway: {data.gateway?.configured ? 'Razorpay Live/Test' : 'Dev Sandbox'}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={user.role === 'employer' ? handleEmployerTopUp : handleWorkerWithdraw}
+              className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end"
+            >
+              <div className="flex-1 space-y-1">
+                <label htmlFor="wallet-amount" className="text-xs font-medium text-muted-foreground">
+                  Amount ({data.currency})
+                </label>
+                <input
+                  id="wallet-amount"
+                  type="number"
+                  min={100}
+                  max={500000}
+                  value={walletActionAmount}
+                  onChange={(e) => setWalletActionAmount(e.target.value)}
+                  className="w-full h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              {user.role === 'worker' && (
+                <div className="flex-1 space-y-1">
+                  <label htmlFor="payout-dest" className="text-xs font-medium text-muted-foreground">
+                    Payout Destination
+                  </label>
+                  <input
+                    id="payout-dest"
+                    type="text"
+                    value={payoutDestination}
+                    onChange={(e) => setPayoutDestination(e.target.value)}
+                    className="w-full h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+              )}
+              <Button type="submit" disabled={processingWalletAction} className="h-9">
+                {processingWalletAction
+                  ? 'Processing...'
+                  : user.role === 'employer'
+                    ? 'Credit Wallet'
+                    : 'Request Payout'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Transactions & Escrow Contracts Table */}
       <Card className="border-border bg-card">

@@ -247,16 +247,22 @@ export const aiScopeAPI = {
   generateScope: (prompt) => api.post('/jobs/ai-scope', { prompt }),
 };
 
-// 💻 Practical In-Browser Coding Sandbox
+// Practical In-Browser Coding Sandbox
 export const practicalChallengeAPI = {
   getAll: () => api.get('/practical-challenges'),
+  getLanguages: () => api.get('/practical-challenges/languages'),
   getById: (id) => api.get(`/practical-challenges/${id}`),
-  execute: (id, code) => api.post(`/practical-challenges/${id}/execute`, { code }),
+  execute: (id, code, language = 'javascript') =>
+    api.post(`/practical-challenges/${id}/execute`, { code, language }),
 };
 
-// 🔒 Smart Escrow & Milestone Wallet
+// Smart Escrow & Milestone Wallet
 export const escrowAPI = {
   getWallet: () => api.get('/escrow/wallet'),
+  getGateway: () => api.get('/escrow/gateway'),
+  createTopUpOrder: (amount) => api.post('/escrow/topup/order', { amount }),
+  verifyTopUp: (data) => api.post('/escrow/topup/verify', data),
+  withdraw: (data) => api.post('/escrow/withdraw', data),
   release: (jobId) => api.post(`/escrow/release/${jobId}`),
   getByJob: (jobId) => api.get(`/escrow/job/${jobId}`),
 };

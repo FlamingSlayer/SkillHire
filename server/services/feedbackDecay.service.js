@@ -1,19 +1,48 @@
 const Feedback = require('../models/Feedback');
 const { FEEDBACK_DECAY_LAMBDA } = require('../config/constants');
 
+const DEFAULT_PRIOR_MEAN = 50;
+const DEFAULT_PRIOR_STRENGTH = 1.5; // Bayesian dormancy shrinkage weight m
+
 /**
- * Calculate feedback score with exponential decay
- * Recent feedback has more influence than older feedback
- * weight = e^(-λ × daysSinceJob)
- * 
- * λ = 0.005 (default)
- * - 0 days → weight = 1.00 (100%)
- * - 30 days → weight = 0.86 (86%)
- * - 90 days → weight = 0.64 (64%)
- * - 180 days → weight = 0.41 (41%)
- * - 365 days → weight = 0.16 (16%)
+ * Compute decayed feedback score from an array of feedback documents.
+ * Includes optional Bayesian shrinkage so dormant workers drift toward the neutral prior.
  */
-const calculateDecayedFeedback = async (workerId) => {
+const computeDecayedFeedbackFromList = (
+  feedbacks,
+  {
+    applyShrinkage = true,
+    priorMean = DEFAULT_PRIOR_MEAN,
+    priorStrength = DEFAULT_PRIOR_STRENGTH,
+    now = new Date(),
+  } = {}
+) => {
+  if (!feedbacks || feedbacks.length === 0) return DEFAULT_PRIOR_MEAN;
+
+  let weightedSum = 0;
+  let totalWeight = 0;
+
+  for (const fb of feedbacks) {
+    const daysSince = Math.max(0, (now - new Date(fb.createdAt)) / (1000 * 60 * 60 * 24));
+    const weight = Math.exp(-FEEDBACK_DECAY_LAMBDA * daysSince);
+    const score = ((fb.overallRating - 1) / 4) * 100;
+
+    weightedSum += score * weight;
+    totalWeight += weight;
+  }
+
+  if (totalWeight <= 0) return DEFAULT_PRIOR_MEAN;
+
+  if (applyShrinkage) {
+    return (weightedSum + priorStrength * priorMean) / (totalWeight + priorStrength);
+  }
+  return weightedSum / totalWeight;
+};
+
+/**
+ * Calculate feedback score with exponential decay for a single worker
+ */
+const calculateDecayedFeedback = async (workerId, options = {}) => {
   try {
     const feedbacks = await Feedback.find({
       toUserId: workerId,
@@ -21,28 +50,40 @@ const calculateDecayedFeedback = async (workerId) => {
       isRevealed: true,
     }).sort({ createdAt: -1 });
 
-    if (feedbacks.length === 0) return 50; // Neutral score for new workers
-
-    const now = new Date();
-    let weightedSum = 0;
-    let totalWeight = 0;
-
-    feedbacks.forEach((fb) => {
-      const daysSince = (now - new Date(fb.createdAt)) / (1000 * 60 * 60 * 24);
-      const weight = Math.exp(-FEEDBACK_DECAY_LAMBDA * daysSince);
-      
-      // Convert 1-5 rating to 0-100 scale
-      const score = ((fb.overallRating - 1) / 4) * 100;
-      
-      weightedSum += score * weight;
-      totalWeight += weight;
-    });
-
-    return totalWeight > 0 ? weightedSum / totalWeight : 50;
+    return computeDecayedFeedbackFromList(feedbacks, options);
   } catch (error) {
     console.error('Error calculating decayed feedback:', error);
-    return 50;
+    return DEFAULT_PRIOR_MEAN;
   }
+};
+
+/**
+ * Batch-compute decayed feedback scores for multiple workers in a single DB query
+ */
+const getDecayedFeedbackMap = async (workerIds, options = {}) => {
+  const scoreMap = new Map();
+  if (!workerIds || workerIds.length === 0) return scoreMap;
+
+  const feedbacks = await Feedback.find({
+    toUserId: { $in: workerIds },
+    type: 'employer-to-worker',
+    isRevealed: true,
+  }).sort({ createdAt: -1 });
+
+  const grouped = new Map();
+  for (const fb of feedbacks) {
+    const key = fb.toUserId.toString();
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(fb);
+  }
+
+  const now = new Date();
+  for (const wid of workerIds) {
+    const key = wid.toString();
+    scoreMap.set(key, computeDecayedFeedbackFromList(grouped.get(key) || [], { ...options, now }));
+  }
+
+  return scoreMap;
 };
 
 /**
@@ -60,7 +101,7 @@ const getFeedbackBreakdown = async (workerId) => {
 
   const now = new Date();
   return feedbacks.map((fb) => {
-    const daysSince = (now - new Date(fb.createdAt)) / (1000 * 60 * 60 * 24);
+    const daysSince = Math.max(0, (now - new Date(fb.createdAt)) / (1000 * 60 * 60 * 24));
     const weight = Math.exp(-FEEDBACK_DECAY_LAMBDA * daysSince);
     return {
       feedback: fb,
@@ -70,4 +111,9 @@ const getFeedbackBreakdown = async (workerId) => {
   });
 };
 
-module.exports = { calculateDecayedFeedback, getFeedbackBreakdown };
+module.exports = {
+  computeDecayedFeedbackFromList,
+  calculateDecayedFeedback,
+  getDecayedFeedbackMap,
+  getFeedbackBreakdown,
+};

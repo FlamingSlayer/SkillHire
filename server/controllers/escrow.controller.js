@@ -3,6 +3,12 @@ const EmployerProfile = require('../models/EmployerProfile');
 const WorkerProfile = require('../models/WorkerProfile');
 const { asyncHandler, apiResponse } = require('../utils/helpers');
 const { releaseEscrow } = require('../services/escrow.service');
+const {
+  getGatewayStatus,
+  createTopUpOrder,
+  verifyAndCreditTopUp,
+  requestWorkerWithdrawal,
+} = require('../services/payment.service');
 
 // Get wallet summary & escrow transactions
 const getWalletSummary = asyncHandler(async (req, res) => {
@@ -38,7 +44,56 @@ const getWalletSummary = asyncHandler(async (req, res) => {
     escrowHeld,
     transactions,
     currency: '₹',
+    gateway: getGatewayStatus(),
   });
+});
+
+// Return active payment gateway status (Razorpay or dev sandbox)
+const getPaymentGateway = asyncHandler(async (req, res) => {
+  apiResponse(res, 200, true, 'Payment gateway status retrieved', getGatewayStatus());
+});
+
+// Employer creates a wallet top-up order
+const createWalletTopUpOrder = asyncHandler(async (req, res) => {
+  try {
+    const order = await createTopUpOrder({
+      userId: req.user._id,
+      amount: req.body?.amount,
+    });
+    apiResponse(res, 201, true, 'Top-up order created', order);
+  } catch (error) {
+    apiResponse(res, error.statusCode || 400, false, error.message);
+  }
+});
+
+// Employer verifies top-up payment and credits wallet balance
+const verifyWalletTopUp = asyncHandler(async (req, res) => {
+  try {
+    const result = await verifyAndCreditTopUp({
+      userId: req.user._id,
+      orderId: req.body?.orderId,
+      paymentId: req.body?.paymentId,
+      signature: req.body?.signature,
+      amount: req.body?.amount,
+    });
+    apiResponse(res, 200, true, `₹${result.credited} added to wallet balance`, result);
+  } catch (error) {
+    apiResponse(res, error.statusCode || 400, false, error.message);
+  }
+});
+
+// Worker requests payout withdrawal from cleared wallet balance
+const withdrawWorkerWallet = asyncHandler(async (req, res) => {
+  try {
+    const result = await requestWorkerWithdrawal({
+      userId: req.user._id,
+      amount: req.body?.amount,
+      destination: req.body?.destination || 'Verified Bank / UPI',
+    });
+    apiResponse(res, 200, true, `Withdrawal of ₹${result.withdrawn} initiated`, result);
+  } catch (error) {
+    apiResponse(res, error.statusCode || 400, false, error.message);
+  }
 });
 
 // Employer or Admin releases escrow manually
@@ -83,6 +138,10 @@ const getJobEscrow = asyncHandler(async (req, res) => {
 
 module.exports = {
   getWalletSummary,
+  getPaymentGateway,
+  createWalletTopUpOrder,
+  verifyWalletTopUp,
+  withdrawWorkerWallet,
   releaseEscrowByJob,
   getJobEscrow,
 };

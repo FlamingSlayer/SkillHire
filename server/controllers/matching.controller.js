@@ -16,19 +16,36 @@ const getRecommendedWorkers = asyncHandler(async (req, res) => {
   const WorkerSkill = require('../models/WorkerSkill');
 
   const rankedWorkers = await getRankedWorkersForJob(job);
+  const workerIds = rankedWorkers.map((rw) => rw.workerId);
 
-  // Enrich with worker details (filter out suspended/inactive users)
-  const enriched = (
-    await Promise.all(
-      rankedWorkers.map(async (rw) => {
-        const user = await User.findById(rw.workerId).select('name avatar location isActive');
-        if (!user || !user.isActive) return null;
-        const profile = await WorkerProfile.findOne({ userId: rw.workerId });
-        const skills = await WorkerSkill.find({ workerId: rw.workerId }).populate('skillId');
-        return { ...rw, user, profile, skills };
-      })
-    )
-  ).filter(Boolean);
+  const [users, profiles, allSkills] = await Promise.all([
+    User.find({ _id: { $in: workerIds }, isActive: true }).select('name avatar location isActive'),
+    WorkerProfile.find({ userId: { $in: workerIds } }),
+    WorkerSkill.find({ workerId: { $in: workerIds } }).populate('skillId'),
+  ]);
+
+  const userMap = new Map(users.map((u) => [u._id.toString(), u]));
+  const profileMap = new Map(profiles.map((p) => [p.userId.toString(), p]));
+  const skillMap = new Map();
+  allSkills.forEach((ws) => {
+    const key = ws.workerId.toString();
+    if (!skillMap.has(key)) skillMap.set(key, []);
+    skillMap.get(key).push(ws);
+  });
+
+  const enriched = rankedWorkers
+    .map((rw) => {
+      const key = rw.workerId.toString();
+      const user = userMap.get(key);
+      if (!user) return null;
+      return {
+        ...rw,
+        user,
+        profile: profileMap.get(key) || null,
+        skills: skillMap.get(key) || [],
+      };
+    })
+    .filter(Boolean);
 
   apiResponse(res, 200, true, 'Recommended workers retrieved', { workers: enriched });
 });

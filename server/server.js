@@ -112,9 +112,10 @@ app.use(cors({
 }));
 
 // Rate limiting
+const isProd = process.env.NODE_ENV === 'production';
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 250,
+  max: isProd ? 250 : 1000,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many requests, please try again later' },
@@ -123,7 +124,7 @@ app.use('/api/', limiter);
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 25,
+  max: isProd ? 25 : 100,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many authentication attempts. Please try again later.' },
@@ -182,6 +183,9 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 5000;
 const startServer = async () => {
   await connectDB();
+  const { startEscrowScheduler, processAutoReleaseEscrows } = require('./services/escrow.service');
+  await processAutoReleaseEscrows().catch((err) => console.warn('Initial escrow sweep error:', err.message));
+  startEscrowScheduler();
   server.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });

@@ -1,31 +1,295 @@
-# SkillHire
+# 💼 SkillHire - Skills-Based Hiring Platform
 
-SkillHire is a hiring platform that connects employers with skilled workers. The project includes a React/Vite client and an Express/MongoDB API.
+> A full-stack hiring platform that connects employers with skilled workers. SkillHire supports job discovery, skill verification, practical challenges, worker matching, project delivery, feedback, and escrow workflows through role-specific dashboards.
 
-## Requirements
+[![Node.js](https://img.shields.io/badge/Node.js-20.19%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![GitHub last commit](https://img.shields.io/github/last-commit/FlamingSlayer/SkillHire?style=flat-square)](https://github.com/FlamingSlayer/SkillHire/commits/main)
+[![GitHub issues](https://img.shields.io/github/issues/FlamingSlayer/SkillHire?style=flat-square)](https://github.com/FlamingSlayer/SkillHire/issues)
+[![GitHub license](https://img.shields.io/github/license/FlamingSlayer/SkillHire?style=flat-square)](https://github.com/FlamingSlayer/SkillHire/blob/main/LICENSE)
 
-- Node.js 20.19+ or 22.12+
+---
+
+## ✨ Features
+
+### 👷 For Workers
+
+- Discover jobs and apply based on skills, work type, and budget
+- Build a profile, manage skills, and showcase portfolio projects
+- Verify skills with assessments and practical coding challenges
+- Track applications, active work, submissions, and completed jobs
+- View recommendations, skill-gap insights, analytics, and leaderboard rankings
+- Communicate with employers and manage notifications, bookmarks, and disputes
+
+### 🏢 For Employers
+
+- Create and manage job listings and short-turnaround flash tasks
+- Review applicants and discover recommended workers
+- Manage active projects, work submissions, and feedback
+- View hiring analytics, communicate with workers, and track escrow workflows
+
+### 🛡️ For Administrators
+
+- Monitor platform activity and manage users and job listings
+- Review reports, disputes, assessments, and platform skills
+- Access platform analytics and moderation tools
+
+### 🌐 Platform
+
+- Role-based worker, employer, and administrator dashboards
+- JWT-based API authentication with access-token refresh
+- Real-time chat and notifications using Socket.IO
+- Responsive interface with light/dark themes and accessible UI components
+
+---
+
+## 🏗️ System Architecture
+
+```text
+React + Vite Client
+	│  REST API / Socket.IO
+	▼
+Express.js API Server
+	│  Mongoose
+	▼
+MongoDB Database
+```
+
+During local development, Vite proxies `/api` and `/socket.io` requests to the API server. The server can use a local or hosted MongoDB URI; it also includes an in-memory MongoDB fallback for development.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology | Purpose |
+|---|---|---|
+| **Frontend** | React, React Router, Vite | Single-page web application |
+| **Styling** | Tailwind CSS, Radix UI, Lucide | Responsive layouts and UI components |
+| **Backend** | Node.js, Express.js | REST API and application services |
+| **Database** | MongoDB, Mongoose | Persistent data and models |
+| **Authentication** | JSON Web Tokens, bcryptjs | Session tokens and password hashing |
+| **Real-time** | Socket.IO | Chat and live events |
+| **Testing** | Playwright | Browser-based end-to-end tests |
+
+---
+
+## 📁 Project Structure
+
+```text
+SkillHire/
+├── client/                 # React + Vite application
+│   ├── public/              # Static assets
+│   ├── src/
+│   │   ├── components/      # Shared UI and layout components
+│   │   ├── context/         # Authentication and theme state
+│   │   ├── pages/           # Public and role-based pages
+│   │   └── services/        # API client
+│   └── tests/               # Playwright end-to-end tests
+├── server/                  # Express API
+│   ├── config/              # Database and application configuration
+│   ├── controllers/         # Request handlers
+│   ├── middleware/          # Authentication and error middleware
+│   ├── models/              # Mongoose models
+│   ├── routes/              # API route definitions
+│   ├── seeders/             # Development seed data
+│   └── services/            # Business logic
+├── .gitignore
+├── DESIGN.md                # UI design system
+└── README.md
+```
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- Node.js **20.19+** or **22.12+** (required by the current Vite version)
 - npm
-- MongoDB locally, or a MongoDB connection string (the API also has an in-memory development fallback)
+- Git
+- MongoDB locally or a MongoDB connection string (optional for development because the API can start an in-memory database)
 
-## Run locally
+### 1️⃣ Clone the Repository
 
-1. Install client dependencies: `cd client` then `npm install`.
-2. Install server dependencies: `cd ../server` then `npm install`.
-3. Copy `server/.env.example` to `server/.env` and set your own secrets/configuration.
-4. Start the API from `server` with `npm run dev` (or `npm start`). It listens on port 5000 by default.
-5. In another terminal, start the client from `client` with `npm run dev`. Open `http://localhost:5173`.
+```bash
+git clone https://github.com/FlamingSlayer/SkillHire.git
+cd SkillHire
+```
 
-The Vite development server proxies `/api` and `/socket.io` requests to `http://localhost:5000`.
+### 2️⃣ Install Dependencies
 
-## Environment variables
+```bash
+cd server
+npm install
 
-See `server/.env.example`. Never commit `server/.env` or share real credentials in GitHub issues, pull requests, or chat.
+cd ../client
+npm install
+```
 
-## Tests and build
+### 3️⃣ Configure the Server Environment
 
-From `client`, run `npm run build` to create the production client build and `npm run test:e2e` to run the Playwright browser tests. Playwright may require browser installation on a new machine; see the [Playwright installation guide](https://playwright.dev/docs/intro#installing-playwright).
+Create a local environment file from the example:
 
-## Collaborating
+```bash
+cd ../server
+```
 
-Use a feature branch for changes, then open a pull request for review. Avoid committing `node_modules`, `.env` files, build output, and test reports; the repository `.gitignore` excludes these.
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+On macOS/Linux:
+
+```bash
+cp .env.example .env
+```
+
+Edit `server/.env` and replace the example JWT secrets with unique, private values. Set `MONGODB_URI` if you want to use a local or hosted MongoDB instance. Never commit `.env` or put real credentials in issues or pull requests.
+
+### 4️⃣ Start the API Server
+
+From the `server` directory:
+
+```bash
+npm run dev
+```
+
+The API listens on `http://localhost:5000` by default. Check `http://localhost:5000/api/health` to verify it is running.
+
+### 5️⃣ Start the Client
+
+In a second terminal, from the `client` directory:
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173).
+
+---
+
+## 📚 API Documentation
+
+The API is served under `/api`. The main route groups include authentication, workers, employers, skills, assessments, jobs, applications, feedback, matching, notifications, chat, portfolio, bookmarks, analytics, disputes, leaderboard, escrow, and practical challenges.
+
+### Authentication Endpoints
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Register a user | Public |
+| `POST` | `/api/auth/login` | Sign in and receive tokens | Public |
+| `GET` | `/api/auth/me` | Get the current user | Authenticated |
+| `POST` | `/api/auth/refresh` | Refresh access and refresh tokens | Public with refresh token |
+| `POST` | `/api/auth/forgot-password` | Request a password reset | Public |
+| `POST` | `/api/auth/reset-password` | Reset a password | Public with reset token |
+
+### Jobs and Applications
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/jobs` | Browse jobs |
+| `POST` | `/api/jobs` | Create a job (employer) |
+| `GET` | `/api/jobs/my-jobs` | List the employer's jobs |
+| `POST` | `/api/applications/apply` | Submit a job application |
+| `GET` | `/api/applications/my-applications` | List the worker's applications |
+
+### Other Route Groups
+
+See `server/server.js` and the corresponding files in `server/routes/` for the full endpoint list and role permissions. The health endpoint is `GET /api/health`.
+
+---
+
+## 🧪 Testing and Build
+
+From the `client` directory:
+
+```bash
+npm run build
+npm run test:e2e
+```
+
+The end-to-end suite expects the API and Vite development server to be running, with the development database seeded with sample users and data. For a fresh setup, start the API first and then run the client tests. Playwright may require browser installation on a new machine; see the [Playwright installation guide](https://playwright.dev/docs/intro#installing-playwright).
+
+---
+
+## 🚢 Deployment
+
+The client and API can be deployed separately. Configure the client host to serve the Vite production build and configure the API host with a reachable MongoDB instance and environment variables.
+
+Before deploying:
+
+1. Set `NODE_ENV=production` and a production `CLIENT_URL` on the API.
+2. Set `MONGODB_URI` to a persistent MongoDB database.
+3. Generate strong, unique `JWT_SECRET` and `JWT_REFRESH_SECRET` values.
+4. Build the client with `npm run build` from `client` and deploy the `client/dist` output.
+5. Start the API with `npm start` from `server`.
+
+Do not use the in-memory database fallback for production; its data is temporary.
+
+---
+
+## 👥 Development Demo Users
+
+When the development database is seeded, these accounts are available for local testing:
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@hiringplatform.com` | `admin123` |
+| Worker | `priya@example.com` | `password123` |
+| Employer | `abc@example.com` | `password123` |
+
+These are public demo credentials. Use only with local development data; never use them in production. The seed script clears and recreates application collections, so do not run it against a database containing data you need to keep.
+
+---
+
+## 🐛 Troubleshooting
+
+| Issue | Solution |
+|---|---|
+| Unsupported Node.js version | Install Node.js 20.19+ or 22.12+ and reinstall dependencies if needed. |
+| Client cannot reach the API | Confirm the API is running on port 5000 and the Vite proxy target is correct. |
+| MongoDB connection error | Start local MongoDB or set `MONGODB_URI`; the development fallback may need to download its MongoDB binary on first use. |
+| Login or token errors | Check the JWT secrets in `server/.env`, then restart the API. |
+| Port already in use | Stop the other process using the port or configure a different `PORT` for the API. |
+| Playwright browser missing | Follow the [Playwright browser setup guide](https://playwright.dev/docs/browsers#install-browsers). |
+
+---
+
+## 🤝 Contributing
+
+Contributions and bug reports are welcome:
+
+1. Create a feature branch:
+
+   ```bash
+   git checkout -b feature/your-feature
+   ```
+
+2. Make and test your changes.
+3. Commit with a clear message:
+
+   ```bash
+   git commit -m "Add your feature"
+   ```
+
+4. Push your branch and open a Pull Request against `main`.
+5. Never include `.env` files, credentials, `node_modules`, build output, or test reports in a commit.
+
+---
+
+## 🙏 Acknowledgments
+
+- The open-source React, Node.js, Express, MongoDB, and Playwright communities
+- Everyone contributing feedback, testing, and improvements to SkillHire
+
+---
+
+## 📞 Support
+
+- Report bugs or request features through [GitHub Issues](https://github.com/FlamingSlayer/SkillHire/issues).
+- Start a collaboration discussion through [GitHub Discussions](https://github.com/FlamingSlayer/SkillHire/discussions) if enabled for the repository.
+
+---
+
+Built with ❤️ by **FlamingSlayer and contributors**. If you find SkillHire useful, please give the repository a ⭐!

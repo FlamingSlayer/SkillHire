@@ -26,12 +26,21 @@ test('full cross-role workflow: practical code challenge, job lifecycle, escrow,
   const workerAuth = await apiLogin(request, 'priya@example.com', 'password123');
   const employerAuth = await apiLogin(request, 'abc@example.com', 'password123');
 
-  // 1. Worker UI: Run & pass practical coding challenge in Node VM sandbox
+  // 1. Worker UI: Verify starter stub is unsolved, then write & pass real solution in Node VM sandbox
   await seedBrowserSession(page, workerAuth);
   await page.goto('/worker/code-challenges', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Practical Skill Challenges' })).toBeVisible({ timeout: 15000 });
   await expect(page.getByLabel('Runtime language')).toHaveValue('javascript');
-  await page.getByRole('button', { name: /Run & Submit Code/i }).click();
+  await page.getByLabel('Code editor').fill(`function solution(words) {
+  const map = {};
+  for (const w of words) {
+    const k = w.split('').sort().join('');
+    if (!map[k]) map[k] = [];
+    map[k].push(w);
+  }
+  return Object.values(map).sort((a, b) => b.length - a.length);
+}`);
+  await page.getByRole('button', { name: /Submit Solution/i }).click();
   await expect(page.getByRole('heading', { name: /All Tests Passed/i })).toBeVisible({ timeout: 15000 });
 
   // 2. Employer creates a fresh job via API & Worker applies

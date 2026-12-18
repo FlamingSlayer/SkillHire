@@ -151,7 +151,6 @@ export default function WalletEscrowPage() {
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <Badge variant="default">Escrow Protection</Badge>
               <Badge variant="success">48h Release Window</Badge>
-              <span className="font-mono text-xs text-muted-foreground">Last updated: December 15, 2026</span>
             </div>
             <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
               Escrow & Wallet Ledger
@@ -238,7 +237,7 @@ export default function WalletEscrowPage() {
                 {user.role === 'employer' ? 'Add Operating Funds' : 'Withdraw Cleared Earnings'}
               </CardTitle>
               <Badge variant="outline" className="text-xs font-mono">
-                Gateway: {data.gateway?.configured ? 'Razorpay Live/Test' : 'Dev Sandbox'}
+                Gateway: {data.gateway?.configured ? 'Razorpay Checkout' : 'Test Mode (Unconfigured)'}
               </Badge>
             </div>
           </CardHeader>

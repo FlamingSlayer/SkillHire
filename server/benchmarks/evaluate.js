@@ -210,18 +210,37 @@ const dcg = (relevances) =>
     assert.equal(proctorRes.data.data.passed, false);
     console.log('PASS [5/10]: Two-strike tab-switch enforcement rejected 100%-correct quiz');
 
-    // (6) Hardened node:vm sandbox pass/fail/block
+    // (6) Hardened node:vm sandbox: unsolved starter must fail, solved solution passes with stdout capture, unsafe code blocked
     const chList = await request(baseUrl, 'GET', '/practical-challenges', undefined, workerToken);
     const chId = chList.data.data.challenges[0]._id;
     const chDetail = await request(baseUrl, 'GET', `/practical-challenges/${chId}`, undefined, workerToken);
-    const vmPass = await request(
+    const starterFail = await request(
       baseUrl,
       'POST',
       `/practical-challenges/${chId}/execute`,
       { code: chDetail.data.data.challenge.starterCode },
       workerToken
     );
+    assert.equal(starterFail.data.data.allPassed, false, 'Starter stub must not auto-pass');
+    const solvedAnagrams = `function solution(words) {
+      console.log('groups', words.length);
+      const map = {};
+      for (const w of words) {
+        const k = w.split('').sort().join('');
+        if (!map[k]) map[k] = [];
+        map[k].push(w);
+      }
+      return Object.values(map).sort((a, b) => b.length - a.length);
+    }`;
+    const vmPass = await request(
+      baseUrl,
+      'POST',
+      `/practical-challenges/${chId}/execute`,
+      { code: solvedAnagrams },
+      workerToken
+    );
     assert.equal(vmPass.data.data.allPassed, true);
+    assert.ok(vmPass.data.data.testResults[0].stdout.includes('groups 6'));
     const vmFail = await request(
       baseUrl,
       'POST',
@@ -241,7 +260,7 @@ const dcg = (relevances) =>
       vmBlock.status === 400 || vmBlock.data?.data?.allPassed === false,
       'Sandbox must block dynamic Function generation'
     );
-    console.log('PASS [6/10]: node:vm coding sandbox pass/fail & codeGeneration block verified');
+    console.log('PASS [6/10]: node:vm coding sandbox unsolved starter fail, solved stdout & codeGeneration block verified');
 
     // (7) Email service dev fallback awareness
     assert.equal(typeof isSmtpConfigured(), 'boolean');

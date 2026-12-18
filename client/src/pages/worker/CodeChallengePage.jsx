@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Code2, Play, CheckCircle2, XCircle, Clock, ShieldCheck,
-  ChevronRight, Terminal, Sparkles, AlertCircle
+  ChevronRight, Terminal, Sparkles, AlertCircle, RotateCcw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import CopyButton from '@/components/common/CopyButton';
@@ -62,17 +62,23 @@ export default function CodeChallengePage() {
     }
   };
 
-  const handleRunCode = async () => {
+  const handleRunCode = async (sampleOnly = false) => {
     if (!selectedChallenge || !code.trim()) return;
     setIsRunning(true);
     setResults(null);
 
     try {
-      const res = await practicalChallengeAPI.execute(selectedChallenge._id, code, language);
+      const res = await practicalChallengeAPI.execute(selectedChallenge._id, code, language, sampleOnly);
       const data = res.data.data;
       setResults(data);
 
-      if (data.allPassed) {
+      if (sampleOnly) {
+        if (data.allPassed) {
+          toast.success('Sample tests passed! Click "Submit Solution" to verify against hidden tests.');
+        } else {
+          toast.error(`${data.passedCount}/${data.totalTests} sample tests passed.`);
+        }
+      } else if (data.allPassed) {
         toast.success('Congratulations! All tests passed. Practical skill verified.');
       } else {
         toast.error(`${data.passedCount}/${data.totalTests} tests passed. Review output below.`);
@@ -92,6 +98,22 @@ export default function CodeChallengePage() {
       setIsRunning(false);
     }
   };
+
+  const handleEditorKeyDown = (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const target = e.target;
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      const updated = `${code.substring(0, start)}  ${code.substring(end)}`;
+      setCode(updated);
+      requestAnimationFrame(() => {
+        target.selectionStart = target.selectionEnd = start + 2;
+      });
+    }
+  };
+
+  const lineNumbers = Array.from({ length: Math.max(14, code.split('\n').length) }, (_, idx) => idx + 1);
 
   return (
     <div className="space-y-6">
@@ -185,8 +207,29 @@ export default function CodeChallengePage() {
                       </Badge>
                     </div>
                   </CardHeader>
-                  <CardContent className="pt-3 text-sm leading-relaxed text-muted-foreground whitespace-pre-line font-sans">
-                    {selectedChallenge.instructions}
+                  <CardContent className="pt-3 text-sm leading-relaxed text-muted-foreground whitespace-pre-line font-sans space-y-4">
+                    <p>{selectedChallenge.instructions}</p>
+                    {selectedChallenge.testCases?.some((tc) => !tc.isHidden) && (
+                      <div className="pt-3 border-t border-border space-y-2">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-foreground block">
+                          Sample Test Cases (plus {selectedChallenge.testCases.filter((tc) => tc.isHidden).length} hidden validation case(s))
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+                          {selectedChallenge.testCases
+                            .filter((tc) => !tc.isHidden)
+                            .map((tc, i) => (
+                              <div key={i} className="p-2.5 rounded-md bg-secondary/40 border border-border space-y-1">
+                                <div className="text-muted-foreground truncate">
+                                  Input: <span className="text-foreground">{tc.input}</span>
+                                </div>
+                                <div className="text-muted-foreground truncate">
+                                  Expected: <span className="text-primary">{tc.expectedOutput}</span>
+                                </div>
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
 
@@ -213,27 +256,62 @@ export default function CodeChallengePage() {
                         ))}
                       </select>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setCode(selectedChallenge.starterCode || '');
+                          setResults(null);
+                        }}
+                        className="h-8 gap-1 text-xs"
+                        title="Reset editor to starter code"
+                      >
+                        <RotateCcw size={13} /> Reset
+                      </Button>
                       <CopyButton text={code} label="Copy code" />
                       <Button
+                        type="button"
                         size="sm"
-                        onClick={handleRunCode}
+                        variant="outline"
+                        onClick={() => handleRunCode(true)}
                         disabled={isRunning}
                         className="h-8 gap-1.5"
                       >
-                        <Play size={13} className={isRunning ? 'animate-spin' : ''} />
-                        {isRunning ? 'Running Tests in VM...' : 'Run & Submit Code'}
+                        <Play size={13} />
+                        Run Sample Tests
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => handleRunCode(false)}
+                        disabled={isRunning}
+                        className="h-8 gap-1.5"
+                      >
+                        <ShieldCheck size={13} />
+                        {isRunning ? 'Running Tests in VM...' : 'Submit Solution'}
                       </Button>
                     </div>
                   </div>
 
-                  <div className="relative font-mono text-xs">
+                  <div className="relative flex font-mono text-xs bg-[#0d1117] text-[#c9d1d9]">
+                    <div
+                      aria-hidden="true"
+                      className="select-none py-4 px-3 text-right text-[#6e7681] bg-[#0b0f14] border-r border-[#21262d] font-mono text-sm leading-relaxed min-w-[3rem]"
+                    >
+                      {lineNumbers.map((ln) => (
+                        <div key={ln}>{ln}</div>
+                      ))}
+                    </div>
                     <textarea
+                      aria-label="Code editor"
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
-                      rows={14}
+                      onKeyDown={handleEditorKeyDown}
+                      rows={Math.max(14, code.split('\n').length)}
                       spellCheck={false}
-                      className="w-full p-4 font-mono text-sm leading-relaxed bg-[#0d1117] text-[#c9d1d9] focus:outline-none resize-y border-0 selection:bg-blue-600/30"
+                      className="flex-1 p-4 font-mono text-sm leading-relaxed bg-[#0d1117] text-[#c9d1d9] focus:outline-none resize-y border-0 selection:bg-blue-600/30"
                       placeholder="// Write your code here..."
                     />
                   </div>
@@ -284,6 +362,11 @@ export default function CodeChallengePage() {
                               </div>
                               {tr.error && (
                                 <p className="text-rose-400 text-[11px]">Runtime error: {tr.error}</p>
+                              )}
+                              {tr.stdout && (
+                                <div className="p-1.5 rounded bg-black/40 border border-border/50 text-[11px] text-amber-200 whitespace-pre-wrap">
+                                  console.log: {tr.stdout}
+                                </div>
                               )}
                               {!tr.isHidden && (
                                 <div className="text-[11px] text-muted-foreground">

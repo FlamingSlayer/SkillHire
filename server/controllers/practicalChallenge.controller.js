@@ -7,39 +7,34 @@ const {
   executeChallengeSuite,
 } = require('../services/codeRunner.service');
 
-// Seed default practical challenges if collection is empty
+// Seed realistic, unsolved practical coding challenges if missing
 const ensureSeedChallenges = async () => {
-  const count = await PracticalChallenge.countDocuments();
-  if (count > 0) return;
-
+  const existingCount = await PracticalChallenge.countDocuments();
   const jsSkill = await Skill.findOne({ name: 'JavaScript' });
+  const nodeSkill = await Skill.findOne({ name: 'Node.js' });
+  const tsSkill = await Skill.findOne({ name: 'TypeScript' });
   const reactSkill = await Skill.findOne({ name: 'React' });
+  const fallbackId = jsSkill?._id || reactSkill?._id || new (require('mongoose').Types.ObjectId)();
 
   const defaultChallenges = [
     {
       title: 'Group Anagrams & Frequency Count',
-      skillId: jsSkill?._id || new (require('mongoose').Types.ObjectId)(),
+      skillId: jsSkill?._id || fallbackId,
       category: 'Development',
       difficulty: 'easy',
-      instructions: `Write a function \`solution(words)\` that takes an array of strings and groups all anagrams together into separate arrays. The final grouped arrays should be sorted by their length in descending order.
+      instructions: `Write a function \`solution(words)\` that takes an array of strings and groups all anagrams together into separate arrays. Preserve input order within groups and sort the final groups by length descending.
 
 Example:
 Input: \`["eat", "tea", "tan", "ate", "nat", "bat"]\`
 Output: \`[["eat", "tea", "ate"], ["tan", "nat"], ["bat"]]\``,
       starterCode: `/**
- * Groups anagrams together
+ * Groups anagrams together and sorts groups by size descending.
  * @param {string[]} words
  * @returns {string[][]}
  */
 function solution(words) {
-  // Your code here
-  const map = {};
-  for (const word of words) {
-    const key = word.split('').sort().join('');
-    if (!map[key]) map[key] = [];
-    map[key].push(word);
-  }
-  return Object.values(map).sort((a, b) => b.length - a.length);
+  // TODO: Implement grouping by canonical character signature
+  return [];
 }`,
       functionName: 'solution',
       testCases: [
@@ -64,27 +59,21 @@ function solution(words) {
       ],
     },
     {
-      title: 'Async Retry Function with Exponential Backoff',
-      skillId: jsSkill?._id || new (require('mongoose').Types.ObjectId)(),
+      title: 'Retry Budget & Exponential Backoff',
+      skillId: jsSkill?._id || fallbackId,
       category: 'Development',
       difficulty: 'medium',
-      instructions: `Implement a resilient helper function \`solution(retries, attemptsNeeded)\` simulating a network request.
-Return an object \`{ success: true, attemptsTaken: Number }\` if the operation succeeds within the allowed retries, or \`{ success: false, attemptsTaken: Number }\` if max retries are exceeded.`,
+      instructions: `Implement \`solution(maxRetries, attemptsNeeded)\` simulating an HTTP retry loop.
+Return \`{ success: true, attemptsTaken: Number }\` if the call succeeds within \`maxRetries\` attempts, or \`{ success: false, attemptsTaken: maxRetries }\` if retries are exhausted.`,
       starterCode: `/**
- * Simulates retry logic
+ * Simulates bounded retry logic.
  * @param {number} maxRetries
  * @param {number} attemptsNeeded
- * @returns {object}
+ * @returns {{ success: boolean, attemptsTaken: number }}
  */
 function solution(maxRetries, attemptsNeeded) {
-  let attempts = 0;
-  while (attempts < maxRetries) {
-    attempts++;
-    if (attempts >= attemptsNeeded) {
-      return { success: true, attemptsTaken: attempts };
-    }
-  }
-  return { success: false, attemptsTaken: attempts };
+  // TODO: Count attempts up to maxRetries
+  return { success: false, attemptsTaken: 0 };
 }`,
       functionName: 'solution',
       testCases: [
@@ -110,34 +99,22 @@ function solution(maxRetries, attemptsNeeded) {
     },
     {
       title: 'Deep Object Flattener',
-      skillId: jsSkill?._id || new (require('mongoose').Types.ObjectId)(),
+      skillId: tsSkill?._id || jsSkill?._id || fallbackId,
       category: 'Development',
       difficulty: 'hard',
-      instructions: `Write a function \`solution(obj)\` that flattens a deeply nested object using dot notation for keys.
+      instructions: `Write \`solution(obj)\` that flattens a nested plain object using dot notation for keys (leave arrays intact as values).
 
 Example:
 Input: \`{ user: { profile: { name: "Alex", age: 24 } }, active: true }\`
 Output: \`{ "user.profile.name": "Alex", "user.profile.age": 24, "active": true }\``,
       starterCode: `/**
- * Flattens deeply nested object using dot notation
- * @param {object} obj
- * @returns {object}
+ * Flattens deeply nested plain objects using dot notation.
+ * @param {Record<string, any>} obj
+ * @returns {Record<string, any>}
  */
 function solution(obj) {
-  const result = {};
-  function recurse(curr, prefix = '') {
-    for (const key of Object.keys(curr)) {
-      const val = curr[key];
-      const newKey = prefix ? \`\${prefix}.\${key}\` : key;
-      if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
-        recurse(val, newKey);
-      } else {
-        result[newKey] = val;
-      }
-    }
-  }
-  recurse(obj);
-  return result;
+  // TODO: Recursively flatten nested objects (keep arrays intact)
+  return {};
 }`,
       functionName: 'solution',
       testCases: [
@@ -161,9 +138,142 @@ function solution(obj) {
         },
       ],
     },
+    {
+      title: 'Balanced Brackets & Syntax Validator',
+      skillId: jsSkill?._id || fallbackId,
+      category: 'Development',
+      difficulty: 'easy',
+      instructions: `Write \`solution(expr)\` that returns \`true\` if every opening bracket \`(\`, \`{\`, \`[\` in \`expr\` is closed in the correct order by \`)\`, \`}\`, \`]\`, and \`false\` otherwise. Ignore non-bracket characters.`,
+      starterCode: `/**
+ * Validates balanced brackets using a stack.
+ * @param {string} expr
+ * @returns {boolean}
+ */
+function solution(expr) {
+  // TODO: Validate (), {}, [] nesting
+  return false;
+}`,
+      functionName: 'solution',
+      testCases: [
+        {
+          input: '"({[a + b]})"',
+          expectedOutput: 'true',
+          description: 'Properly nested brackets with expression text',
+          isHidden: false,
+        },
+        {
+          input: '"([)]"',
+          expectedOutput: 'false',
+          description: 'Interleaved mismatched brackets',
+          isHidden: false,
+        },
+        {
+          input: '"((()"',
+          expectedOutput: 'false',
+          description: 'Unclosed opening brackets',
+          isHidden: true,
+        },
+      ],
+    },
+    {
+      title: 'Sliding Window Rate Limiter Filter',
+      skillId: nodeSkill?._id || jsSkill?._id || fallbackId,
+      category: 'Development',
+      difficulty: 'medium',
+      instructions: `Given an array of sorted request timestamps \`timestamps\` (in ms), a \`windowMs\`, and \`limit\`, write \`solution(timestamps, windowMs, limit)\` returning a boolean array where entry \`i\` is \`true\` if request \`i\` is allowed (fewer than \`limit\` prior allowed requests occurred within \`[t - windowMs + 1, t]\`) and \`false\` if rate-limited.`,
+      starterCode: `/**
+ * Filters requests against a sliding time window rate limit.
+ * @param {number[]} timestamps
+ * @param {number} windowMs
+ * @param {number} limit
+ * @returns {boolean[]}
+ */
+function solution(timestamps, windowMs, limit) {
+  // TODO: Maintain accepted timestamps within [t - windowMs + 1, t]
+  return [];
+}`,
+      functionName: 'solution',
+      testCases: [
+        {
+          input: '[100, 200, 300, 400, 1150], 1000, 3',
+          expectedOutput: '[true,true,true,false,true]',
+          description: 'Blocks 4th request inside 1000ms window, allows after window slides',
+          isHidden: false,
+        },
+        {
+          input: '[0, 500, 1000], 1000, 2',
+          expectedOutput: '[true,true,true]',
+          description: 'Allows request exactly after 1000ms boundary',
+          isHidden: false,
+        },
+        {
+          input: '[10, 20, 30, 40], 100, 1',
+          expectedOutput: '[true,false,false,false]',
+          description: 'Strict single request per window',
+          isHidden: true,
+        },
+      ],
+    },
+    {
+      title: 'Merge Overlapping Calendar Intervals',
+      skillId: tsSkill?._id || jsSkill?._id || fallbackId,
+      category: 'Development',
+      difficulty: 'medium',
+      instructions: `Write \`solution(intervals)\` that takes an array of \`[start, end]\` integer ranges, merges any overlapping or touching ranges, and returns them sorted by start ascending.`,
+      starterCode: `/**
+ * Merges overlapping [start, end] intervals.
+ * @param {number[][]} intervals
+ * @returns {number[][]}
+ */
+function solution(intervals) {
+  // TODO: Sort intervals and merge overlapping ranges
+  return [];
+}`,
+      functionName: 'solution',
+      testCases: [
+        {
+          input: '[[1,3],[2,6],[8,10],[15,18]]',
+          expectedOutput: '[[1,6],[8,10],[15,18]]',
+          description: 'Standard overlapping intervals',
+          isHidden: false,
+        },
+        {
+          input: '[[5,8],[1,4],[4,5]]',
+          expectedOutput: '[[1,8]]',
+          description: 'Unsorted touching intervals merge into one',
+          isHidden: false,
+        },
+        {
+          input: '[]',
+          expectedOutput: '[]',
+          description: 'Empty input array',
+          isHidden: true,
+        },
+      ],
+    },
   ];
 
-  await PracticalChallenge.insertMany(defaultChallenges);
+  if (existingCount === 0) {
+    await PracticalChallenge.insertMany(defaultChallenges);
+    return;
+  }
+
+  // Upgrade previously seeded pre-solved starterCode stubs to unsolved TODO stubs and add any missing challenges
+  for (const chal of defaultChallenges) {
+    const existing = await PracticalChallenge.findOne({ title: chal.title });
+    if (!existing) {
+      await PracticalChallenge.create(chal);
+    } else if (
+      existing.starterCode &&
+      !existing.starterCode.includes('TODO:') &&
+      (existing.starterCode.includes('Object.values(map)') ||
+        existing.starterCode.includes('attempts >= attemptsNeeded') ||
+        existing.starterCode.includes('function recurse('))
+    ) {
+      existing.starterCode = chal.starterCode;
+      await existing.save();
+    }
+  }
 };
 
 // List all practical coding challenges
@@ -210,7 +320,7 @@ const getLanguages = asyncHandler(async (req, res) => {
 // Execute and evaluate code safely inside configured sandbox (Judge0 or Node VM)
 const executeChallenge = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { code, language = 'javascript' } = req.body;
+  const { code, language = 'javascript', sampleOnly = false } = req.body;
 
   if (!code || typeof code !== 'string') {
     return apiResponse(res, 400, false, 'Source code is required');
@@ -226,12 +336,20 @@ const executeChallenge = asyncHandler(async (req, res) => {
     return apiResponse(res, 400, false, 'Challenge has no test cases configured');
   }
 
+  const targetCases = sampleOnly
+    ? challenge.testCases.filter((tc) => !tc.isHidden)
+    : challenge.testCases;
+
+  if (targetCases.length === 0) {
+    return apiResponse(res, 400, false, 'No public sample test cases configured');
+  }
+
   let suiteResult;
   try {
     suiteResult = await executeChallengeSuite({
       code,
       functionName: challenge.functionName,
-      testCases: challenge.testCases,
+      testCases: targetCases,
       language,
     });
   } catch (execError) {
@@ -240,8 +358,8 @@ const executeChallenge = asyncHandler(async (req, res) => {
 
   const { allPassed, passedCount, totalTests, score, testResults, runner } = suiteResult;
 
-  // If passed 100%, award Level 3 Practical Verification badge to worker!
-  if (allPassed && req.user.role === 'worker') {
+  // Award Level 3 Practical Verification only on full submission (never on sample-only test runs)
+  if (!sampleOnly && allPassed && req.user.role === 'worker') {
     let targetSkillId = challenge.skillId?._id || challenge.skillId;
     if (!targetSkillId) {
       const jsFallback = await Skill.findOne({ name: 'JavaScript' });
@@ -273,8 +391,9 @@ const executeChallenge = asyncHandler(async (req, res) => {
     }
   }
 
-  apiResponse(res, 200, true, allPassed ? 'All Test Cases Passed! Hands-on Skill Verified!' : 'Some test cases failed. Please review.', {
+  apiResponse(res, 200, true, sampleOnly ? 'Sample tests executed' : allPassed ? 'All Test Cases Passed! Hands-on Skill Verified!' : 'Some test cases failed. Please review.', {
     allPassed,
+    sampleOnly: Boolean(sampleOnly),
     passedCount,
     totalTests,
     score,

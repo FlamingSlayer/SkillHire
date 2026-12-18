@@ -294,12 +294,11 @@ const getPlatformStats = asyncHandler(async (req, res) => {
 
   apiResponse(res, 200, true, 'Platform statistics retrieved', {
     stats: {
-      totalWorkers: totalWorkers || 18,
-      activeJobs: activeJobs || 6,
-      completedJobs: completedJobs || 14,
-      totalSkills: totalSkills || 24,
-      totalVolume: totalVolume || 185000,
-      avgRating: 4.9,
+      totalWorkers,
+      activeJobs,
+      completedJobs,
+      totalSkills,
+      totalVolume,
     },
     featuredJobs,
   });

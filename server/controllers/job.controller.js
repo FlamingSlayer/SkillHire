@@ -461,13 +461,28 @@ const aiScopeJob = asyncHandler(async (req, res) => {
     duration = '4 days';
   }
 
-  // Structured Deliverables Checklist
+  // Structured Deliverables Checklist tailored to detected domain & complexity
   const cleanTitle = prompt.length > 60 ? prompt.substring(0, 57).trim() + '...' : prompt.trim();
-  const deliverables = [
-    `Implementation & Code Cleanliness: Core requirements fulfilled according to specifications.`,
-    `Unit Testing & Verification: Verification that the fix/feature functions without regressions.`,
-    `Documentation / PR Summary: Brief notes or commit message describing how to test and run the deliverable.`,
-  ];
+  const primaryCategory = matchedSkills[0]?.category || 'Development';
+  const skillNames = matchedSkills.map((s) => s.name).join(', ');
+  const deliverables = [];
+
+  if (text.includes('api') || text.includes('backend') || text.includes('endpoint') || text.includes('auth')) {
+    deliverables.push(`API & Validation (${skillNames}): Implement routes, request validation, and clean error handling.`);
+  } else if (text.includes('ui') || text.includes('react') || text.includes('dashboard') || text.includes('design')) {
+    deliverables.push(`UI Components & Responsiveness (${skillNames}): Build accessible desktop and mobile layouts matching acceptance criteria.`);
+  } else if (primaryCategory === 'Database' || text.includes('schema') || text.includes('sql') || text.includes('mongo')) {
+    deliverables.push(`Data Modeling & Queries (${skillNames}): Define schemas, indexes, and optimized query paths.`);
+  } else {
+    deliverables.push(`Core Implementation (${skillNames}): Deliver clean, modular ${primaryCategory.toLowerCase()} solution matching scope.`);
+  }
+
+  deliverables.push(
+    complexity === 'high'
+      ? `Automated Integration & Edge-Case Verification: Test failure states, auth guards, and concurrency safety.`
+      : `Verification & Sample Proof: Confirm happy-path and edge-case inputs pass cleanly without regressions.`
+  );
+  deliverables.push(`Handover Notes & Repository Link: Provide runnable setup instructions or PR link for client review.`);
 
   apiResponse(res, 200, true, 'AI Scope generated successfully', {
     title: cleanTitle,

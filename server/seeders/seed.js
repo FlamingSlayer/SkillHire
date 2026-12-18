@@ -208,34 +208,9 @@ const seedDB = async () => {
     console.log(`Created ${jobsData.length} jobs`);
 
     // ==================== ASSESSMENTS ====================
-    const jsAssessment = await Assessment.create({
-      skillId: skillMap['JavaScript'], title: 'JavaScript Fundamentals',
-      description: 'Test your knowledge of JavaScript basics including variables, functions, closures, and async programming.',
-      type: 'mcq', timeLimit: 15, passingScore: 70, totalQuestions: 5,
-    });
-
-    await AssessmentQuestion.insertMany([
-      { assessmentId: jsAssessment._id, questionText: 'What is the output of typeof null?', options: [{ text: '"null"', isCorrect: false }, { text: '"object"', isCorrect: true }, { text: '"undefined"', isCorrect: false }, { text: '"boolean"', isCorrect: false }], points: 1, difficulty: 'easy', order: 0 },
-      { assessmentId: jsAssessment._id, questionText: 'Which method is used to add an element to the end of an array?', options: [{ text: 'unshift()', isCorrect: false }, { text: 'shift()', isCorrect: false }, { text: 'push()', isCorrect: true }, { text: 'pop()', isCorrect: false }], points: 1, difficulty: 'easy', order: 1 },
-      { assessmentId: jsAssessment._id, questionText: 'What does "=== " check in JavaScript?', options: [{ text: 'Value only', isCorrect: false }, { text: 'Type only', isCorrect: false }, { text: 'Value and type', isCorrect: true }, { text: 'Reference', isCorrect: false }], points: 1, difficulty: 'easy', order: 2 },
-      { assessmentId: jsAssessment._id, questionText: 'What is a closure in JavaScript?', options: [{ text: 'A way to close the browser', isCorrect: false }, { text: 'A function that has access to its outer scope variables even after the outer function has returned', isCorrect: true }, { text: 'A method to close database connections', isCorrect: false }, { text: 'A type of loop', isCorrect: false }], points: 1, difficulty: 'medium', order: 3 },
-      { assessmentId: jsAssessment._id, questionText: 'What does the async/await syntax do?', options: [{ text: 'Makes code run faster', isCorrect: false }, { text: 'Creates new threads', isCorrect: false }, { text: 'Provides a cleaner way to work with Promises', isCorrect: true }, { text: 'Blocks the event loop', isCorrect: false }], points: 1, difficulty: 'medium', order: 4 },
-    ]);
-
-    const reactAssessment = await Assessment.create({
-      skillId: skillMap['React'], title: 'React.js Essentials',
-      description: 'Test your understanding of React components, hooks, state management, and the virtual DOM.',
-      type: 'mcq', timeLimit: 15, passingScore: 70, totalQuestions: 5,
-    });
-
-    await AssessmentQuestion.insertMany([
-      { assessmentId: reactAssessment._id, questionText: 'What hook is used for side effects in React?', options: [{ text: 'useState', isCorrect: false }, { text: 'useEffect', isCorrect: true }, { text: 'useContext', isCorrect: false }, { text: 'useReducer', isCorrect: false }], points: 1, difficulty: 'easy', order: 0 },
-      { assessmentId: reactAssessment._id, questionText: 'What is the Virtual DOM?', options: [{ text: 'A real DOM copy', isCorrect: false }, { text: 'A lightweight JavaScript representation of the real DOM', isCorrect: true }, { text: 'A browser API', isCorrect: false }, { text: 'A CSS framework', isCorrect: false }], points: 1, difficulty: 'easy', order: 1 },
-      { assessmentId: reactAssessment._id, questionText: 'What is the correct way to update state in React?', options: [{ text: 'state.value = newValue', isCorrect: false }, { text: 'this.state = newValue', isCorrect: false }, { text: 'Using the setter function from useState', isCorrect: true }, { text: 'Directly modifying the state object', isCorrect: false }], points: 1, difficulty: 'easy', order: 2 },
-      { assessmentId: reactAssessment._id, questionText: 'What are React keys used for?', options: [{ text: 'Encryption', isCorrect: false }, { text: 'Styling', isCorrect: false }, { text: 'Helping React identify which items in a list have changed', isCorrect: true }, { text: 'API authentication', isCorrect: false }], points: 1, difficulty: 'medium', order: 3 },
-      { assessmentId: reactAssessment._id, questionText: 'What is JSX?', options: [{ text: 'A programming language', isCorrect: false }, { text: 'A syntax extension that allows mixing HTML with JavaScript', isCorrect: true }, { text: 'A database query language', isCorrect: false }, { text: 'A CSS preprocessor', isCorrect: false }], points: 1, difficulty: 'easy', order: 4 },
-    ]);
-    console.log('Created 2 assessments with questions');
+    const { ASSESSMENT_CATALOG, ensureDefaultAssessments } = require('./assessmentCatalog');
+    await ensureDefaultAssessments();
+    console.log(`Created ${ASSESSMENT_CATALOG.length} assessments with questions`);
 
     console.log('\n✅ Database seeded successfully!');
     console.log('\n📋 Login credentials:');

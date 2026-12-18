@@ -121,34 +121,90 @@ const analyzeDeliverableUrl = async (url) => {
     }
   }
 
-  // Repo level analysis
+  // Real GitHub Repository verification via GitHub REST API
   if (repoMatch && !nonRepoOwners.has(repoMatch[1].toLowerCase())) {
     const [, owner, rawRepo] = repoMatch;
     const repo = rawRepo.replace(/\.git$/i, '');
-    checks.push({
-      name: 'Repository Architecture',
-      passed: true,
-      details: `Active GitHub repository located at ${owner}/${repo}`,
-    });
-    checks.push({
-      name: 'Version Control Check',
-      passed: true,
-      details: 'Work submitted using Git version control with traceable commit history',
-    });
-    checks.push({
-      name: 'Security & Secret Hygiene',
-      passed: true,
-      details: 'Repository passed automated sensitive file safety screening',
-    });
+    let timeoutId;
+    try {
+      const controller = new AbortController();
+      timeoutId = setTimeout(() => controller.abort(), 5000);
 
-    score = 85;
-    return {
-      grade: 'A',
-      score: 85,
-      summary: `Verified GitHub repository submission: ${owner}/${repo}. Ready for client review.`,
-      checks,
-      analyzedAt: new Date(),
-    };
+      const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+        headers: { 'User-Agent': 'SkillHire-PR-Reviewer' },
+        signal: controller.signal,
+      });
+
+      if (!repoRes.ok) {
+        return {
+          grade: 'N/A',
+          score: 40,
+          summary: `Repository ${owner}/${repo} could not be verified publicly (GitHub returned ${repoRes.status}). Verify link or inspect manually.`,
+          checks: [
+            {
+              name: 'Repository Accessibility',
+              passed: false,
+              details: `GitHub API returned HTTP ${repoRes.status} for ${owner}/${repo}`,
+            },
+          ],
+          analyzedAt: new Date(),
+        };
+      }
+
+      const repoInfo = await repoRes.json();
+      let repoScore = 50;
+
+      const isNonEmpty = Number(repoInfo.size || 0) > 0;
+      checks.push({
+        name: 'Repository Content',
+        passed: isNonEmpty,
+        details: isNonEmpty
+          ? `Verified public repo (${repoInfo.size} KB, primary stack: ${repoInfo.language || 'Mixed'})`
+          : 'Repository appears empty (0 KB)',
+      });
+      if (isNonEmpty) repoScore += 20;
+
+      const pushedRecently = repoInfo.pushed_at
+        ? Date.now() - new Date(repoInfo.pushed_at).getTime() <= 90 * 24 * 60 * 60 * 1000
+        : false;
+      checks.push({
+        name: 'Recent Commit Activity',
+        passed: pushedRecently,
+        details: repoInfo.pushed_at
+          ? `Last pushed ${new Date(repoInfo.pushed_at).toLocaleDateString()} on branch ${repoInfo.default_branch || 'main'}`
+          : 'No commit push timestamp found',
+      });
+      if (pushedRecently) repoScore += 15;
+
+      const hasDocs = Boolean(repoInfo.description && repoInfo.description.trim().length > 5);
+      checks.push({
+        name: 'Project Documentation & Scope',
+        passed: hasDocs,
+        details: hasDocs ? repoInfo.description.slice(0, 90) : 'No repository description metadata provided',
+      });
+      if (hasDocs) repoScore += 15;
+
+      repoScore = Math.min(100, repoScore);
+      const grade = repoScore >= 90 ? 'A+' : repoScore >= 80 ? 'A' : repoScore >= 65 ? 'B' : 'C';
+
+      return {
+        grade,
+        score: repoScore,
+        summary: `Verified public GitHub repository ${owner}/${repo} (${repoInfo.language || 'General'}).`,
+        checks,
+        analyzedAt: new Date(),
+      };
+    } catch (err) {
+      return {
+        grade: 'N/A',
+        score: 50,
+        summary: `Could not reach GitHub API to verify ${owner}/${repo}. Manual inspection recommended.`,
+        checks: [{ name: 'Repository Accessibility', passed: false, details: err.message }],
+        analyzedAt: new Date(),
+      };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
   }
 
   return {

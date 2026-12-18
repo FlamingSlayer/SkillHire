@@ -140,46 +140,46 @@ const runSingleTestInNodeVm = ({ code, functionName, testCase, index }) => {
 
   const runnerScript = `
     "use strict";
+    const __logs = [];
     const console = {
-      logs: [],
       log: function (...args) {
-        this.logs.push(args.map(String).join(' '));
+        __logs.push(args.map((v) => (typeof v === 'object' ? JSON.stringify(v) : String(v))).join(' '));
       }
     };
     ${code}
 
     let __result;
+    let __error = null;
     try {
       if (typeof ${functionName} !== 'function') {
         throw new Error('Function ${functionName} is not defined');
       }
       __result = ${functionName}(${testCase.input});
     } catch (err) {
-      __result = { __error: err.message };
+      __error = err.message;
     }
-    __result;
+    ({ __result, __error, __logs });
   `;
 
   try {
     const script = new vm.Script(runnerScript);
-    const executionResult = script.runInContext(sandbox, { timeout: 2000 });
+    const executionPayload = script.runInContext(sandbox, { timeout: 2000 });
     const executionTimeMs = Date.now() - startTime;
+    const logs = Array.isArray(executionPayload?.__logs) ? executionPayload.__logs.slice(0, 20) : [];
 
-    if (
-      executionResult &&
-      typeof executionResult === 'object' &&
-      Object.prototype.hasOwnProperty.call(executionResult, '__error')
-    ) {
+    if (executionPayload?.__error) {
       return {
         testIndex: index + 1,
         description: testCase.description,
         passed: false,
-        error: executionResult.__error,
+        error: executionPayload.__error,
+        stdout: logs.join('\n'),
         executionTimeMs,
         isHidden: testCase.isHidden,
       };
     }
 
+    const executionResult = executionPayload?.__result;
     const expectedParsed = parseExpectedValue(testCase.expectedOutput);
     const passed = deepEqual(executionResult, expectedParsed);
 
@@ -189,6 +189,7 @@ const runSingleTestInNodeVm = ({ code, functionName, testCase, index }) => {
       passed,
       actualOutput: testCase.isHidden ? (passed ? '[Passed]' : '[Failed on hidden test]') : executionResult,
       expectedOutput: testCase.isHidden ? '[Hidden]' : expectedParsed,
+      stdout: testCase.isHidden ? '' : logs.join('\n'),
       executionTimeMs,
       isHidden: testCase.isHidden,
     };

@@ -252,8 +252,8 @@ export const practicalChallengeAPI = {
   getAll: () => api.get('/practical-challenges'),
   getLanguages: () => api.get('/practical-challenges/languages'),
   getById: (id) => api.get(`/practical-challenges/${id}`),
-  execute: (id, code, language = 'javascript') =>
-    api.post(`/practical-challenges/${id}/execute`, { code, language }),
+  execute: (id, code, language = 'javascript', sampleOnly = false) =>
+    api.post(`/practical-challenges/${id}/execute`, { code, language, sampleOnly }),
 };
 
 // Smart Escrow & Milestone Wallet

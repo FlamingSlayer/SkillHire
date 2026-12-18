@@ -102,10 +102,22 @@ test('A-to-Z real-user simulation: brand-new Worker + brand-new Company full lif
     }
   }
 
-  // Worker Code Challenge: run starter code
+  // Worker Code Challenge: confirm starter stub fails, then solve and pass sample + full suite
   await page.goto('/worker/code-challenges', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Practical Skill Challenges' })).toBeVisible({ timeout: 15000 });
-  await page.getByRole('button', { name: /Run & Submit Code/i }).click();
+  await page.getByRole('button', { name: /Run Sample Tests/i }).click();
+  await expect(page.getByRole('heading', { name: /Tests Incomplete/i })).toBeVisible({ timeout: 15000 });
+  await page.getByLabel('Code editor').fill(`function solution(words) {
+  console.log('count', words.length);
+  const map = {};
+  for (const w of words) {
+    const k = w.split('').sort().join('');
+    if (!map[k]) map[k] = [];
+    map[k].push(w);
+  }
+  return Object.values(map).sort((a, b) => b.length - a.length);
+}`);
+  await page.getByRole('button', { name: /Submit Solution/i }).click();
   await expect(page.getByRole('heading', { name: /All Tests Passed/i })).toBeVisible({ timeout: 15000 });
 
   // Worker Portfolio: add project

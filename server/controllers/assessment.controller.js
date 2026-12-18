@@ -2,10 +2,12 @@ const Assessment = require('../models/Assessment');
 const AssessmentQuestion = require('../models/AssessmentQuestion');
 const AssessmentResult = require('../models/AssessmentResult');
 const WorkerSkill = require('../models/WorkerSkill');
+const { ensureDefaultAssessments } = require('../seeders/assessmentCatalog');
 const { asyncHandler, apiResponse } = require('../utils/helpers');
 
 // List available assessments
 const getAssessments = asyncHandler(async (req, res) => {
+  await ensureDefaultAssessments();
   const assessments = await Assessment.find({ isActive: true }).populate('skillId');
   
   // If worker, include their results

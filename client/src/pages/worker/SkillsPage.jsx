@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react';
-import { skillAPI } from '@/services/api';
+import { Link } from 'react-router-dom';
+import { skillAPI, assessmentAPI, practicalChallengeAPI } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, CheckCircle, Trash2 } from 'lucide-react';
+import { Plus, CheckCircle, Trash2, ClipboardCheck, Code2, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function WorkerSkillsPage() {
   const [allSkillsGrouped, setAllSkillsGrouped] = useState({});
   const [mySkills, setMySkills] = useState([]);
+  const [assessments, setAssessments] = useState([]);
+  const [challenges, setChallenges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedSkillId, setSelectedSkillId] = useState('');
   const [proficiency, setProficiency] = useState('beginner');
@@ -19,12 +22,16 @@ export default function WorkerSkillsPage() {
 
   const fetchData = async () => {
     try {
-      const [allRes, myRes] = await Promise.all([
+      const [allRes, myRes, assessRes, challengeRes] = await Promise.all([
         skillAPI.getAll(),
         skillAPI.getMySkills(),
+        assessmentAPI.getAll().catch(() => ({ data: { data: { assessments: [] } } })),
+        practicalChallengeAPI.getAll().catch(() => ({ data: { data: { challenges: [] } } })),
       ]);
       setAllSkillsGrouped(allRes.data.data.grouped || {});
       setMySkills(myRes.data.data.skills || []);
+      setAssessments(assessRes.data?.data?.assessments || []);
+      setChallenges(challengeRes.data?.data?.challenges || []);
     } catch (error) {
       toast.error('Failed to load skills');
     } finally {
@@ -135,42 +142,81 @@ export default function WorkerSkillsPage() {
 
       {/* Active Skills List */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {mySkills.map((ws) => (
-          <Card key={ws._id} className="hover:border-primary/30 transition-all">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold">{ws.skillId?.name}</span>
-                  <Badge variant="outline" className="text-xs capitalize">{ws.proficiencyLevel}</Badge>
-                </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-muted-foreground">Verification:</span>
-                  <Badge variant={ws.verificationStatus !== 'unverified' ? 'success' : 'secondary'} className="capitalize">
-                    {ws.verificationStatus !== 'unverified' && <CheckCircle size={10} className="mr-1" />}
-                    {ws.verificationStatus.replace('-', ' ')}
-                  </Badge>
-                </div>
-              </div>
+        {mySkills.map((ws) => {
+          const skillId = ws.skillId?._id;
+          const matchingQuiz = assessments.find((a) => String(a.skillId?._id || a.skillId) === String(skillId));
+          const matchingChallenge = challenges.find((c) => String(c.skillId?._id || c.skillId) === String(skillId));
+          const tier =
+            ws.verificationStatus === 'work-verified'
+              ? 4
+              : ws.verificationStatus === 'practical-verified'
+                ? 3
+                : ws.verificationStatus === 'assessment-verified'
+                  ? 2
+                  : 1;
 
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label={`Proficiency for ${ws.skillId?.name || 'skill'}`}
-                  value={ws.proficiencyLevel}
-                  onChange={(e) => handleUpdateSkillLevel(ws._id, e.target.value)}
-                  className="h-8 px-2 rounded-md border border-input bg-background text-xs capitalize"
-                >
-                  <option value="beginner">Beginner</option>
-                  <option value="intermediate">Intermediate</option>
-                  <option value="advanced">Advanced</option>
-                  <option value="expert">Expert</option>
-                </select>
-                <Button variant="ghost" size="icon" onClick={() => handleRemoveSkill(ws._id)} className="text-muted-foreground hover:text-destructive">
-                  <Trash2 size={16} />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+          return (
+            <Card key={ws._id} className="hover:border-primary/30 transition-all">
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold">{ws.skillId?.name}</span>
+                      <Badge variant="outline" className="text-xs capitalize">{ws.proficiencyLevel}</Badge>
+                      <Badge variant="outline" className="text-[10px] font-mono">Level {tier}/4</Badge>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-muted-foreground">Verification:</span>
+                      <Badge variant={ws.verificationStatus !== 'unverified' ? 'success' : 'secondary'} className="capitalize">
+                        {ws.verificationStatus !== 'unverified' && <CheckCircle size={10} className="mr-1" />}
+                        {ws.verificationStatus.replace('-', ' ')}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <select
+                      aria-label={`Proficiency for ${ws.skillId?.name || 'skill'}`}
+                      value={ws.proficiencyLevel}
+                      onChange={(e) => handleUpdateSkillLevel(ws._id, e.target.value)}
+                      className="h-8 px-2 rounded-md border border-input bg-background text-xs capitalize"
+                    >
+                      <option value="beginner">Beginner</option>
+                      <option value="intermediate">Intermediate</option>
+                      <option value="advanced">Advanced</option>
+                      <option value="expert">Expert</option>
+                    </select>
+                    <Button variant="ghost" size="icon" onClick={() => handleRemoveSkill(ws._id)} className="text-muted-foreground hover:text-destructive">
+                      <Trash2 size={16} />
+                    </Button>
+                  </div>
+                </div>
+
+                {(matchingQuiz || matchingChallenge) && (
+                  <div className="pt-2 border-t border-border/60 flex flex-wrap items-center gap-2">
+                    {matchingQuiz && (
+                      <Link to={`/worker/assessments/${matchingQuiz._id}`}>
+                        <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                          <ClipboardCheck size={12} />
+                          {matchingQuiz.myBestResult?.passed ? 'Retake Quiz (Level 2)' : 'Verify via Quiz (Level 2)'}
+                          <ArrowRight size={11} />
+                        </Button>
+                      </Link>
+                    )}
+                    {matchingChallenge && (
+                      <Link to="/worker/code-challenges">
+                        <Button size="sm" variant="secondary" className="h-7 text-xs gap-1">
+                          <Code2 size={12} />
+                          Solve Code Challenge (Level 3)
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
 
         {mySkills.length === 0 && (
           <div className="col-span-2 text-center py-8 text-muted-foreground">

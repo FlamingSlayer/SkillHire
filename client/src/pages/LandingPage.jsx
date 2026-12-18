@@ -207,7 +207,7 @@ export default function LandingPage() {
                     <div className="px-5 py-4 flex items-baseline justify-between">
                       <span className="text-sm text-muted-foreground">Escrow volume settled</span>
                       <span className="font-mono text-2xl font-semibold tabular-nums text-primary">
-                        {stats ? `₹${((stats.totalVolume || 0) / 1000).toFixed(0)}k` : '--'}
+                        {stats ? `₹${Number(stats.totalVolume || 0).toLocaleString()}` : '--'}
                       </span>
                     </div>
                   </div>

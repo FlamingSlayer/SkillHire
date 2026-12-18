@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import BrandMark from '@/components/BrandMark';
+import OAuthButtons from '@/components/auth/OAuthButtons';
 import { Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { getUtmAttribution, trackEvent } from '@/lib/utm';
 import toast from 'react-hot-toast';
@@ -164,6 +165,8 @@ export default function RegisterPage() {
               {loading ? 'Creating account...' : `Create ${role === 'worker' ? 'Worker' : 'Employer'} Account`}
             </Button>
           </form>
+
+          <OAuthButtons role={role} />
 
           <div className="mt-5 text-center text-sm text-muted-foreground">
             Already registered?{' '}

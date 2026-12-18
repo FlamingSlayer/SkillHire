@@ -23,6 +23,7 @@ const { computeMatchFromData } = require('../services/matching.service');
 const {
   holdEscrow,
   releaseEscrow,
+  releaseMilestoneEscrow,
   refundEscrow,
   processAutoReleaseEscrows,
 } = require('../services/escrow.service');
@@ -101,7 +102,7 @@ const dcg = (relevances) =>
 
     // (1) Newcomer neutral feedback
     assert.equal(computeDecayedFeedbackFromList([]), 50);
-    console.log('PASS [1/10]: Newcomer baseline feedback = 50/100');
+    console.log('PASS [1/11]: Newcomer baseline feedback = 50/100');
 
     // (2) Normalized invariance vs Bayesian dormancy shrinkage
     const now = new Date();
@@ -126,7 +127,7 @@ const dcg = (relevances) =>
     const shrunkDormant = computeDecayedFeedbackFromList(shiftedReviews, { applyShrinkage: true, now });
     assert.ok(shrunkDormant < shrunkActive, 'Bayesian shrinkage must pull dormant worker toward neutral prior');
     console.log(
-      `PASS [2/10]: Normalized invariance=${normActive.toFixed(2)}, Shrunk active=${shrunkActive.toFixed(2)} -> dormant=${shrunkDormant.toFixed(2)}`
+      `PASS [2/11]: Normalized invariance=${normActive.toFixed(2)}, Shrunk active=${shrunkActive.toFixed(2)} -> dormant=${shrunkDormant.toFixed(2)}`
     );
 
     // (3) Escrow state machine + 48h auto-release
@@ -168,7 +169,7 @@ const dcg = (relevances) =>
     await overdueEscrow.save();
     const autoCount = await processAutoReleaseEscrows();
     assert.equal(autoCount, 1);
-    console.log('PASS [3/10]: Escrow held->released, duplicate release blocked, refund & 48h auto-release verified');
+    console.log('PASS [3/11]: Escrow held->released, duplicate release blocked, refund & 48h auto-release verified');
 
     // (4) 5-factor match formula
     const scoreObj = computeMatchFromData(
@@ -178,7 +179,7 @@ const dcg = (relevances) =>
       job1
     );
     assert.equal(scoreObj.totalScore, 93);
-    console.log(`PASS [4/10]: 5-factor compatibility + newcomer boost verified (${scoreObj.totalScore}/100)`);
+    console.log(`PASS [4/11]: 5-factor compatibility + newcomer boost verified (${scoreObj.totalScore}/100)`);
 
     // (5) 2-strike MCQ cheating rejection
     const assessment = await Assessment.create({
@@ -208,7 +209,7 @@ const dcg = (relevances) =>
     assert.equal(proctorRes.status, 200);
     assert.equal(proctorRes.data.data.cheatingFlag, true);
     assert.equal(proctorRes.data.data.passed, false);
-    console.log('PASS [5/10]: Two-strike tab-switch enforcement rejected 100%-correct quiz');
+    console.log('PASS [5/11]: Two-strike tab-switch enforcement rejected 100%-correct quiz');
 
     // (6) Hardened node:vm sandbox: unsolved starter must fail, solved solution passes with stdout capture, unsafe code blocked
     const chList = await request(baseUrl, 'GET', '/practical-challenges', undefined, workerToken);
@@ -260,11 +261,11 @@ const dcg = (relevances) =>
       vmBlock.status === 400 || vmBlock.data?.data?.allPassed === false,
       'Sandbox must block dynamic Function generation'
     );
-    console.log('PASS [6/10]: node:vm coding sandbox unsolved starter fail, solved stdout & codeGeneration block verified');
+    console.log('PASS [6/11]: node:vm coding sandbox unsolved starter fail, solved stdout & codeGeneration block verified');
 
     // (7) Email service dev fallback awareness
     assert.equal(typeof isSmtpConfigured(), 'boolean');
-    console.log(`PASS [7/10]: Email service configured=${isSmtpConfigured()} (clean dev fallback ready)`);
+    console.log(`PASS [7/11]: Email service configured=${isSmtpConfigured()} (clean dev fallback ready)`);
 
     // (8) Multi-language code runner language discovery & unconfigured Judge0 guard
     const langRes = await request(baseUrl, 'GET', '/practical-challenges/languages', undefined, workerToken);
@@ -278,7 +279,7 @@ const dcg = (relevances) =>
       workerToken
     );
     assert.equal(pyFail.status, 400);
-    console.log('PASS [8/10]: CodeRunner language discovery (4 languages) & Judge0 fallback guard verified');
+    console.log('PASS [8/11]: CodeRunner language discovery (4 languages) & Judge0 fallback guard verified');
 
     // (9) Payment HMAC verification, idempotency (replay guard), amount integrity & audit trail
     const sampleSig = computeHmacSha256('order_test_123|pay_test_456', 'unit_test_secret');
@@ -337,7 +338,7 @@ const dcg = (relevances) =>
     assert.equal(withdrawRes.status, 200);
     const walletAudit = await request(baseUrl, 'GET', '/escrow/wallet', undefined, workerToken);
     assert.equal(walletAudit.data.data.walletTransactions.length, 1);
-    console.log('PASS [9/10]: Payment HMAC, replay idempotency, amount integrity & audit trail verified');
+    console.log('PASS [9/11]: Payment HMAC, replay idempotency, amount integrity & audit trail verified');
 
     // (10) Raw-body webhook verification & strict production holdEscrow balance guard
     const order2Res = await request(baseUrl, 'POST', '/escrow/topup/order', { amount: 300 }, employerToken);
@@ -382,7 +383,57 @@ const dcg = (relevances) =>
       process.env.NODE_ENV = prevNodeEnv;
     }
     assert.equal(prodHoldBlocked, true, 'Production holdEscrow must block insufficient balance');
-    console.log('PASS [10/10]: Raw-body Razorpay webhook & production insufficient-balance guard verified');
+    console.log('PASS [10/11]: Raw-body Razorpay webhook & production insufficient-balance guard verified');
+
+    // (11) Milestone escrow split release, public worker profile, invite-to-job, OAuth providers, templates & quiz breakdown
+    assert.ok(Array.isArray(proctorRes.data.data.questionBreakdown));
+    assert.ok(chDetail.data.data.challenge.starterTemplates?.python?.includes('def solution'));
+
+    const oauthProvRes = await request(baseUrl, 'GET', '/auth/oauth/providers');
+    assert.equal(oauthProvRes.status, 200);
+    assert.equal(typeof oauthProvRes.data.data.google, 'boolean');
+    assert.equal(typeof oauthProvRes.data.data.github, 'boolean');
+
+    const pubWorkerRes = await request(baseUrl, 'GET', `/workers/${worker._id}`);
+    assert.equal(pubWorkerRes.status, 200);
+    assert.equal(pubWorkerRes.data.data.profile.walletBalance, undefined, 'Public profile must omit walletBalance');
+
+    const msJobRes = await request(
+      baseUrl,
+      'POST',
+      '/jobs',
+      {
+        title: 'Milestone Split Project',
+        description: 'Testing 30/70 milestone splits.',
+        duration: '5 days',
+        budget: 1000,
+        milestones: [
+          { title: 'Prototype', percentage: 30 },
+          { title: 'Final', percentage: 70 },
+        ],
+      },
+      employerToken
+    );
+    assert.equal(msJobRes.status, 201);
+    const msJobId = msJobRes.data.data.job._id;
+
+    const inviteRes = await request(
+      baseUrl,
+      'POST',
+      '/employers/invite',
+      { workerId: worker._id, jobId: msJobId, note: 'Great fit' },
+      employerToken
+    );
+    assert.equal(inviteRes.status, 201);
+
+    await holdEscrow(msJobId, employer._id, worker._id, 1000);
+    const msRel1 = await releaseMilestoneEscrow(msJobId, worker._id, 0);
+    assert.equal(msRel1.amount, 300);
+    assert.equal(msRel1.status, 'released');
+    const msRel2 = await releaseMilestoneEscrow(msJobId, worker._id, 1);
+    assert.equal(msRel2.amount, 700);
+    assert.equal(msRel2.status, 'released');
+    console.log('PASS [11/11]: Milestone escrow splits, public worker profile, invite, OAuth & templates verified');
 
     // === 2. Controlled 10x30 Matching Precision Benchmark ===
     const syntheticCandidates = [];

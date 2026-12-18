@@ -338,10 +338,26 @@ const executeChallengeSuite = async ({
   };
 };
 
+const getStarterTemplates = (challenge) => {
+  const fnName = challenge?.functionName || 'solution';
+  const jsCode = challenge?.starterCode || `function ${fnName}(input) {\n  // TODO: Implement\n  return null;\n}`;
+  const sigMatch = jsCode.match(new RegExp(`function\\s+${fnName}\\s*\\(([^)]*)\\)`));
+  const rawParams = sigMatch?.[1]?.trim() || 'input';
+  const paramsList = rawParams.split(',').map((p) => p.trim()).filter(Boolean);
+
+  return {
+    javascript: jsCode,
+    python: `def ${fnName}(${paramsList.join(', ')}):\n    # TODO: Implement ${challenge?.title || fnName}\n    return None\n`,
+    java: `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // Read JSON stdin and print JSON result matching ${fnName}(${paramsList.join(', ')})\n    }\n}\n`,
+    cpp: `#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    // Read stdin input and print JSON result matching ${fnName}(${paramsList.join(', ')})\n    return 0;\n}\n`,
+  };
+};
+
 module.exports = {
   LANGUAGE_META,
   isJudge0Configured,
   getSupportedLanguages,
+  getStarterTemplates,
   deepEqual,
   executeChallengeSuite,
 };

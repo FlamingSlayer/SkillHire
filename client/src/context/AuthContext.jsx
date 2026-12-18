@@ -88,10 +88,21 @@ export const AuthProvider = ({ children }) => {
     setProfile(profileData);
   };
 
+  const completeOAuthLogin = async (accessToken, refreshToken) => {
+    localStorage.setItem('accessToken', accessToken);
+    localStorage.setItem('refreshToken', refreshToken);
+    const res = await authAPI.getMe();
+    const userData = res.data.data.user;
+    localStorage.setItem('user', JSON.stringify(userData));
+    setUser(userData);
+    setProfile(res.data.data.profile);
+    return userData;
+  };
+
   return (
     <AuthContext.Provider value={{
       user, profile, loading,
-      login, register, logout,
+      login, register, logout, completeOAuthLogin,
       updateUser, updateProfile,
       isAuthenticated: !!user,
       isWorker: user?.role === 'worker',

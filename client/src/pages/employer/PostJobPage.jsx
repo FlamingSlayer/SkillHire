@@ -18,6 +18,11 @@ export function PostJobPage() {
   const [aiPrompt, setAiPrompt] = useState('');
   const [isFlashTask, setIsFlashTask] = useState(false);
   const [flashHours, setFlashHours] = useState(2);
+  const [useMilestones, setUseMilestones] = useState(false);
+  const [milestones, setMilestones] = useState([
+    { title: 'Initial Architecture & Prototype', percentage: 30 },
+    { title: 'Final Deliverable & Tests', percentage: 70 },
+  ]);
   const [form, setForm] = useState({
     title: '', description: '', category: 'Development',
     type: 'short-term', duration: '3 days', budget: '',
@@ -127,12 +132,21 @@ export function PostJobPage() {
         setFormSuccess('Flash Task broadcasted to available workers.');
         toast.success('Flash Task broadcasted to available workers.');
       } else {
+        if (useMilestones) {
+          const sumPct = milestones.reduce((s, m) => s + (Number(m.percentage) || 0), 0);
+          if (Math.round(sumPct) !== 100 || milestones.some((m) => !m.title.trim() || Number(m.percentage) <= 0)) {
+            setFormError('Milestone percentages must be positive and sum to 100%.');
+            setLoading(false);
+            return;
+          }
+        }
         await jobAPI.create({
           ...form,
           budget: Number(form.budget),
           estimatedHours: Number(form.estimatedHours) || 0,
           workersNeeded: Number(form.workersNeeded) || 1,
           requiredSkills: selectedSkills.map((s) => ({ skillId: s.skillId, level: s.level })),
+          ...(useMilestones && { milestones }),
         });
         setFormSuccess('Job posted with Smart Escrow protection.');
         toast.success('Job posted successfully with Smart Escrow protection!');
@@ -343,6 +357,93 @@ export function PostJobPage() {
                 ))}
               </div>
             </div>
+
+            {!isFlashTask && (
+              <div className="space-y-3 pt-4 border-t border-border">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Label>Escrow Payment Structure</Label>
+                    <p className="text-xs text-muted-foreground">Single payout on completion, or split into releaseable stages</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setUseMilestones(!useMilestones)}
+                    className={`px-3 py-1.5 rounded-sm border text-xs font-medium ${
+                      useMilestones
+                        ? 'bg-primary/10 border-primary text-primary'
+                        : 'bg-secondary border-border text-muted-foreground'
+                    }`}
+                  >
+                    {useMilestones ? 'Milestone Splits Active' : 'Enable Milestone Splits'}
+                  </button>
+                </div>
+
+                {useMilestones && (
+                  <div className="p-3.5 rounded-md border border-border bg-secondary/20 space-y-2.5">
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() =>
+                          setMilestones([
+                            { title: 'Prototype & Core Setup', percentage: 30 },
+                            { title: 'Final Deliverable & Verification', percentage: 70 },
+                          ])
+                        }
+                      >
+                        Preset: 30% / 70%
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() =>
+                          setMilestones([
+                            { title: 'Design / Architecture', percentage: 30 },
+                            { title: 'Core Build', percentage: 40 },
+                            { title: 'Final QA & Handover', percentage: 30 },
+                          ])
+                        }
+                      >
+                        Preset: 30% / 40% / 30%
+                      </Button>
+                    </div>
+                    {milestones.map((m, idx) => (
+                      <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <Input
+                          className="sm:col-span-8 h-9 text-xs"
+                          value={m.title}
+                          onChange={(e) => {
+                            const next = [...milestones];
+                            next[idx] = { ...next[idx], title: e.target.value };
+                            setMilestones(next);
+                          }}
+                          placeholder={`Milestone ${idx + 1} title`}
+                        />
+                        <div className="sm:col-span-4 flex items-center gap-1.5">
+                          <Input
+                            type="number"
+                            min={1}
+                            max={100}
+                            className="h-9 text-xs"
+                            value={m.percentage}
+                            onChange={(e) => {
+                              const next = [...milestones];
+                              next[idx] = { ...next[idx], percentage: Number(e.target.value) };
+                              setMilestones(next);
+                            }}
+                          />
+                          <span className="text-xs font-mono text-muted-foreground">%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <Button type="submit" size="lg" className="w-full mt-6" disabled={loading}>
               {loading ? 'Posting Job...' : 'Post Job Now'}

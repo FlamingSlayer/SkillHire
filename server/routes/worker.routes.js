@@ -20,6 +20,6 @@ router.post('/github-challenge', protect, authorize('worker'), generateGithubCha
 router.post('/sync-github', protect, authorize('worker'), syncGithubProfile);
 router.delete('/unlink-github', protect, authorize('worker'), unlinkGithubProfile);
 router.get('/search', protect, authorize('employer', 'admin'), searchWorkers);
-router.get('/:id', protect, getWorkerById);
+router.get('/:id', getWorkerById);
 
 module.exports = router;

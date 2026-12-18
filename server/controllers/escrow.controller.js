@@ -2,7 +2,7 @@ const Escrow = require('../models/Escrow');
 const EmployerProfile = require('../models/EmployerProfile');
 const WorkerProfile = require('../models/WorkerProfile');
 const { asyncHandler, apiResponse } = require('../utils/helpers');
-const { releaseEscrow } = require('../services/escrow.service');
+const { releaseEscrow, releaseMilestoneEscrow } = require('../services/escrow.service');
 const {
   getGatewayStatus,
   createTopUpOrder,
@@ -131,6 +131,24 @@ const releaseEscrowByJob = asyncHandler(async (req, res) => {
   apiResponse(res, 200, true, 'Escrow funds released to worker successfully', { escrow: updatedEscrow });
 });
 
+// Employer or Admin releases a specific milestone escrow payout
+const releaseMilestoneByJob = asyncHandler(async (req, res) => {
+  const { jobId, milestoneIndex } = req.params;
+  const idx = Number(milestoneIndex);
+  const query = { jobId, milestoneIndex: idx, status: 'held' };
+  if (req.user.role !== 'admin') {
+    query.employerId = req.user._id;
+  }
+
+  const escrow = await Escrow.findOne(query);
+  if (!escrow) {
+    return apiResponse(res, 404, false, 'No active held escrow found for this milestone');
+  }
+
+  const updated = await releaseMilestoneEscrow(jobId, escrow.workerId, idx);
+  apiResponse(res, 200, true, `Milestone payout released (₹${updated.amount})`, { escrow: updated });
+});
+
 // Get escrow details for a job
 const getJobEscrow = asyncHandler(async (req, res) => {
   const escrows = await Escrow.find({ jobId: req.params.jobId })
@@ -162,5 +180,6 @@ module.exports = {
   withdrawWorkerWallet,
   handlePaymentWebhook,
   releaseEscrowByJob,
+  releaseMilestoneByJob,
   getJobEscrow,
 };

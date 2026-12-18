@@ -13,7 +13,7 @@ const createJob = asyncHandler(async (req, res) => {
   const {
     title, description, requiredSkills, category, type,
     workType, location, budget, duration, estimatedHours,
-    deadline, workersNeeded, visibility, assessmentId,
+    deadline, workersNeeded, visibility, assessmentId, milestones,
   } = req.body;
 
   if (!title || typeof title !== 'string' || !description || typeof description !== 'string') {
@@ -22,6 +22,31 @@ const createJob = asyncHandler(async (req, res) => {
   const numericBudget = Number(budget);
   if (!Number.isFinite(numericBudget) || numericBudget <= 0) {
     return apiResponse(res, 400, false, 'Valid positive budget is required');
+  }
+
+  let parsedMilestones = [];
+  if (Array.isArray(milestones) && milestones.length > 0) {
+    if (milestones.length > 5) {
+      return apiResponse(res, 400, false, 'A job can have at most 5 escrow milestones');
+    }
+    const clean = milestones.map((m, idx) => ({
+      title: String(m?.title || `Milestone ${idx + 1}`).trim().slice(0, 120),
+      percentage: Number(m?.percentage),
+    }));
+    const totalPct = clean.reduce((sum, m) => sum + (Number.isFinite(m.percentage) ? m.percentage : 0), 0);
+    if (Math.round(totalPct) !== 100 || clean.some((m) => !Number.isFinite(m.percentage) || m.percentage <= 0)) {
+      return apiResponse(res, 400, false, 'Milestone percentages must be positive numbers summing to 100%');
+    }
+
+    let allocated = 0;
+    parsedMilestones = clean.map((m, idx) => {
+      const amount =
+        idx === clean.length - 1
+          ? Math.max(1, numericBudget - allocated)
+          : Math.max(1, Math.round((numericBudget * m.percentage) / 100));
+      allocated += amount;
+      return { ...m, amount, status: 'pending' };
+    });
   }
 
   const jobData = {
@@ -40,6 +65,7 @@ const createJob = asyncHandler(async (req, res) => {
     ...(workersNeeded !== undefined && { workersNeeded: Math.max(1, parseInt(workersNeeded, 10) || 1) }),
     ...(visibility && { visibility }),
     ...(assessmentId && { assessmentId }),
+    ...(parsedMilestones.length > 0 && { milestones: parsedMilestones }),
   };
   const job = await Job.create(jobData);
 

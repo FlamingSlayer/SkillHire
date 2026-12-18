@@ -49,6 +49,14 @@ const escrowSchema = new mongoose.Schema(
       type: String,
       default: 'Funds locked in SkillHire Smart Escrow upon assignment',
     },
+    milestoneIndex: {
+      type: Number,
+      default: null,
+    },
+    milestoneTitle: {
+      type: String,
+      default: '',
+    },
   },
   { timestamps: true }
 );

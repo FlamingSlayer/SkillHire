@@ -2,6 +2,9 @@ const WorkerProfile = require('../models/WorkerProfile');
 const User = require('../models/User');
 const WorkerSkill = require('../models/WorkerSkill');
 const ProofOfWork = require('../models/ProofOfWork');
+const Portfolio = require('../models/Portfolio');
+const Feedback = require('../models/Feedback');
+const Endorsement = require('../models/Endorsement');
 const { asyncHandler, apiResponse, paginate, sanitizeHttpUrl } = require('../utils/helpers');
 
 /**
@@ -76,19 +79,31 @@ const updateProfile = asyncHandler(async (req, res) => {
 /**
  * @desc    View a worker's public profile
  * @route   GET /api/workers/:id
- * @access  Private
+ * @access  Public
  */
 const getWorkerById = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id);
-  if (!user || user.role !== 'worker') {
+  if (!user || user.role !== 'worker' || !user.isActive) {
     return apiResponse(res, 404, false, 'Worker not found');
   }
 
-  const profile = await WorkerProfile.findOne({ userId: req.params.id });
-  const skills = await WorkerSkill.find({ workerId: req.params.id }).populate('skillId');
-  const proofOfWork = await ProofOfWork.find({ workerId: req.params.id })
-    .populate('skillsUsed')
-    .sort({ createdAt: -1 });
+  const profile = await WorkerProfile.findOne({ userId: req.params.id })
+    .select('-walletBalance -escrowHeld -githubVerification');
+  const [skills, proofOfWork, portfolioProjects, revealedFeedbacks, endorsements] = await Promise.all([
+    WorkerSkill.find({ workerId: req.params.id }).populate('skillId'),
+    ProofOfWork.find({ workerId: req.params.id }).populate('skillsUsed').sort({ createdAt: -1 }),
+    Portfolio.find({ userId: req.params.id }).sort({ createdAt: -1 }).limit(12),
+    Feedback.find({ toUserId: req.params.id, type: 'employer-to-worker', isRevealed: true })
+      .populate('fromUserId', 'name avatar')
+      .populate('jobId', 'title')
+      .sort({ createdAt: -1 })
+      .limit(10),
+    Endorsement.find({ workerId: req.params.id })
+      .populate('endorsedBy', 'name role')
+      .populate('skillId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(15),
+  ]);
 
   // Apply privacy settings
   const publicUser = {
@@ -96,6 +111,7 @@ const getWorkerById = asyncHandler(async (req, res) => {
     name: user.name,
     avatar: user.avatar,
     role: user.role,
+    isVerified: user.isVerified,
     ...(profile?.showEmail && { email: user.email }),
     ...(profile?.showPhone && { phone: user.phone }),
     ...(profile?.showLocation && { location: user.location }),
@@ -106,6 +122,9 @@ const getWorkerById = asyncHandler(async (req, res) => {
     profile,
     skills,
     proofOfWork,
+    portfolioProjects,
+    revealedFeedbacks,
+    endorsements,
   });
 });
 

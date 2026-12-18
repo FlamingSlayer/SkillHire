@@ -1,17 +1,19 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import BrandMark from '@/components/BrandMark';
+import OAuthButtons from '@/components/auth/OAuthButtons';
 import CopyButton from '@/components/common/CopyButton';
 import { Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { trackEvent } from '@/lib/utm';
 import toast from 'react-hot-toast';
 
 export default function LoginPage() {
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -20,6 +22,11 @@ export default function LoginPage() {
   const [formSuccess, setFormSuccess] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const oauthErr = searchParams.get('oauthError');
+    if (oauthErr) setFormError(oauthErr);
+  }, [searchParams]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -130,6 +137,8 @@ export default function LoginPage() {
               {loading ? 'Signing in...' : 'Sign in'}
             </Button>
           </form>
+
+          <OAuthButtons />
 
           <div className="mt-5 text-center text-sm text-muted-foreground">
             New to SkillHire?{' '}

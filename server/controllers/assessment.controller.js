@@ -52,19 +52,39 @@ const submitAssessment = asyncHandler(async (req, res) => {
   let score = 0;
   let totalPoints = 0;
   const processedAnswers = [];
+  const rawBreakdown = [];
+  const difficultyBreakdown = {
+    easy: { correct: 0, total: 0 },
+    medium: { correct: 0, total: 0 },
+    hard: { correct: 0, total: 0 },
+  };
 
   questions.forEach((q) => {
     totalPoints += q.points;
+    const diff = ['easy', 'medium', 'hard'].includes(q.difficulty) ? q.difficulty : 'medium';
+    difficultyBreakdown[diff].total += 1;
+
     const answer = answers.find((a) => a && a.questionId === q._id.toString());
     const selectedOption = answer && Number.isInteger(answer.selectedOption) ? answer.selectedOption : -1;
     const isCorrect = selectedOption >= 0 && selectedOption < q.options.length && q.options[selectedOption]?.isCorrect;
 
-    if (isCorrect) score += q.points;
+    if (isCorrect) {
+      score += q.points;
+      difficultyBreakdown[diff].correct += 1;
+    }
 
     processedAnswers.push({
       questionId: q._id,
       selectedOption,
       isCorrect: !!isCorrect,
+    });
+
+    rawBreakdown.push({
+      questionId: q._id,
+      questionText: q.questionText,
+      difficulty: diff,
+      isCorrect: !!isCorrect,
+      selectedText: selectedOption >= 0 && selectedOption < q.options.length ? q.options[selectedOption]?.text : 'Unanswered',
     });
   });
 
@@ -130,6 +150,8 @@ const submitAssessment = asyncHandler(async (req, res) => {
     cheatingFlag,
     tabSwitchCount,
     passingScore: assessment.passingScore,
+    difficultyBreakdown,
+    questionBreakdown: rawBreakdown,
   });
 });
 

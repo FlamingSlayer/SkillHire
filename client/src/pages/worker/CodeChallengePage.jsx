@@ -55,10 +55,20 @@ export default function CodeChallengePage() {
       const res = await practicalChallengeAPI.getById(id);
       const chal = res.data.data.challenge;
       setSelectedChallenge(chal);
-      setCode(chal.starterCode || '');
+      setCode(chal.starterTemplates?.[language] || chal.starterCode || '');
       setResults(null);
     } catch (err) {
       toast.error('Could not load challenge details');
+    }
+  };
+
+  const handleLanguageChange = (nextLang) => {
+    const templates = selectedChallenge?.starterTemplates || {};
+    const prevTemplates = new Set([selectedChallenge?.starterCode || '', ...Object.values(templates)]);
+    setLanguage(nextLang);
+    if (!code.trim() || prevTemplates.has(code)) {
+      setCode(templates[nextLang] || selectedChallenge?.starterCode || '');
+      setResults(null);
     }
   };
 
@@ -246,7 +256,7 @@ export default function CodeChallengePage() {
                       <select
                         aria-label="Runtime language"
                         value={language}
-                        onChange={(e) => setLanguage(e.target.value)}
+                        onChange={(e) => handleLanguageChange(e.target.value)}
                         className="h-7 rounded border border-border bg-card px-2 text-xs font-sans text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                       >
                         {languages.map((lang) => (
@@ -262,7 +272,7 @@ export default function CodeChallengePage() {
                         size="sm"
                         variant="ghost"
                         onClick={() => {
-                          setCode(selectedChallenge.starterCode || '');
+                          setCode(selectedChallenge.starterTemplates?.[language] || selectedChallenge.starterCode || '');
                           setResults(null);
                         }}
                         className="h-8 gap-1 text-xs"

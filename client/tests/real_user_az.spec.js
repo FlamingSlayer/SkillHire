@@ -48,6 +48,8 @@ test('A-to-Z real-user simulation: brand-new Worker + brand-new Company full lif
 
   // Worker Sign Up
   await page.goto('/register', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: /GitHub/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Google/i })).toBeVisible();
   await page.locator('#name').fill(workerName);
   await page.locator('#email').fill(workerEmail);
   await page.locator('#phone').fill('+91 9876543210');
@@ -195,6 +197,9 @@ test('A-to-Z real-user simulation: brand-new Worker + brand-new Company full lif
 
   await page.getByPlaceholder('e.g. Fix React Dashboard UI Bugs').fill(jobTitle);
   await page.getByPlaceholder('5000').fill('1500');
+  // Enable 30% / 70% Milestone Splits
+  await page.getByRole('button', { name: /Enable Milestone Splits/i }).click();
+  await expect(page.getByRole('button', { name: /Preset: 30% \/ 70%/i })).toBeVisible();
   // Ensure at least one skill is attached
   if ((await page.locator('form span, form div').filter({ hasText: /\(intermediate\)|\(beginner\)|\(advanced\)|\(expert\)/ }).count()) === 0) {
     const skillDropdown = page.locator('form select').nth(1);
@@ -206,9 +211,15 @@ test('A-to-Z real-user simulation: brand-new Worker + brand-new Company full lif
   await expect(page).toHaveURL(/\/employer\/my-jobs$/, { timeout: 15000 });
   await expect(page.getByText(jobTitle)).toBeVisible({ timeout: 10000 });
 
-  // Also check Flash Task page switch works cleanly
+  // Check Recommended Workers, Public Worker Profile (/workers/:id), & Send Invite
   await page.goto('/employer/recommended-workers', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Find & Discover Workers' })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText(workerName).first()).toBeVisible({ timeout: 10000 });
+  await page.getByText(workerName).first().click();
+  await expect(page).toHaveURL(/\/workers\/.+/, { timeout: 10000 });
+  await expect(page.getByRole('heading', { name: workerName })).toBeVisible({ timeout: 10000 });
+  await page.getByRole('button', { name: /Send Invite/i }).click();
+  await expect(page.getByText(/Invitation sent to/i).first()).toBeVisible({ timeout: 10000 });
 
   // Check remaining Company pages
   for (const route of [
@@ -301,6 +312,9 @@ test('A-to-Z real-user simulation: brand-new Worker + brand-new Company full lif
 
   await page.goto('/employer/active-projects', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText(jobTitle)).toBeVisible({ timeout: 15000 });
+  // Release first 30% milestone (₹450), then approve deliverable & release remaining escrow
+  await page.getByRole('button', { name: 'Release ₹450' }).click();
+  await expect(page.getByText(/Milestone payout released/i).first()).toBeVisible({ timeout: 10000 });
   await page.getByRole('button', { name: /Approve & Release Escrow/i }).click();
   await expect(page.getByText('Approved & Escrow Released')).toBeVisible({ timeout: 10000 });
 
@@ -328,7 +342,8 @@ test('A-to-Z real-user simulation: brand-new Worker + brand-new Company full lif
   await expect(page.getByText('Clean delivery and fast turnaround.')).toBeVisible({ timeout: 10000 });
 
   await page.goto('/worker/wallet', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByText(jobTitle)).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText(jobTitle).first()).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('button', { name: /Invoice/i }).first()).toBeVisible({ timeout: 10000 });
   await page.locator('#wallet-amount').fill('200');
   await page.getByRole('button', { name: 'Request Payout' }).click();
   await expect(page.getByText(/Withdrawal of ₹200 initiated/i).first()).toBeVisible({ timeout: 10000 });

@@ -304,6 +304,231 @@ const getPlatformStats = asyncHandler(async (req, res) => {
   });
 });
 
+const getOAuthConfig = (provider, req) => {
+  const hostBase = process.env.API_PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
+  const redirectUri = `${hostBase.replace(/\/+$/, '')}/api/auth/oauth/${provider}/callback`;
+  if (provider === 'google') {
+    return {
+      configured: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      redirectUri,
+    };
+  }
+  if (provider === 'github') {
+    return {
+      configured: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
+      clientId: process.env.GITHUB_CLIENT_ID,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET,
+      redirectUri,
+    };
+  }
+  return null;
+};
+
+/**
+ * @desc    Check configured OAuth login providers
+ * @route   GET /api/auth/oauth/providers
+ * @access  Public
+ */
+const getOAuthProviders = asyncHandler(async (req, res) => {
+  apiResponse(res, 200, true, 'OAuth provider availability retrieved', {
+    google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+    github: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
+  });
+});
+
+/**
+ * @desc    Start Google or GitHub OAuth sign-in
+ * @route   GET /api/auth/oauth/:provider
+ * @access  Public
+ */
+const startOAuth = asyncHandler(async (req, res) => {
+  const provider = String(req.params.provider || '').toLowerCase();
+  const cfg = getOAuthConfig(provider, req);
+  if (!cfg) {
+    return apiResponse(res, 404, false, 'Unsupported OAuth provider');
+  }
+  if (!cfg.configured) {
+    return apiResponse(res, 503, false, `${provider.toUpperCase()} OAuth is not configured yet.`);
+  }
+
+  const jwt = require('jsonwebtoken');
+  const requestedRole = req.query.role === 'employer' ? 'employer' : 'worker';
+  const state = jwt.sign(
+    { nonce: crypto.randomBytes(12).toString('hex'), provider, role: requestedRole },
+    process.env.JWT_SECRET,
+    { expiresIn: '10m' }
+  );
+
+  if (provider === 'google') {
+    const params = new URLSearchParams({
+      client_id: cfg.clientId,
+      redirect_uri: cfg.redirectUri,
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+      prompt: 'select_account',
+    });
+    return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  }
+
+  const params = new URLSearchParams({
+    client_id: cfg.clientId,
+    redirect_uri: cfg.redirectUri,
+    scope: 'read:user user:email',
+    state,
+  });
+  return res.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
+});
+
+/**
+ * @desc    Handle Google or GitHub OAuth callback and redirect with tokens in URL fragment
+ * @route   GET /api/auth/oauth/:provider/callback
+ * @access  Public
+ */
+const handleOAuthCallback = asyncHandler(async (req, res) => {
+  const provider = String(req.params.provider || '').toLowerCase();
+  const primaryClientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/+$/, '');
+  const redirectError = (msg) => res.redirect(`${primaryClientUrl}/login?oauthError=${encodeURIComponent(msg)}`);
+
+  const cfg = getOAuthConfig(provider, req);
+  if (!cfg || !cfg.configured) return redirectError(`${provider} OAuth is not configured`);
+
+  const { code, state } = req.query;
+  if (!code || !state) return redirectError('Missing OAuth authorization code or state');
+
+  let statePayload;
+  try {
+    const jwt = require('jsonwebtoken');
+    statePayload = jwt.verify(String(state), process.env.JWT_SECRET);
+    if (statePayload.provider !== provider) throw new Error('Provider mismatch');
+  } catch {
+    return redirectError('Invalid or expired OAuth state');
+  }
+
+  let oauthProfile;
+  try {
+    if (provider === 'google') {
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code: String(code),
+          client_id: cfg.clientId,
+          client_secret: cfg.clientSecret,
+          redirect_uri: cfg.redirectUri,
+          grant_type: 'authorization_code',
+        }),
+      });
+      const tokenData = await tokenRes.json();
+      if (!tokenRes.ok || !tokenData.access_token) throw new Error('Google token exchange failed');
+
+      const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      const gUser = await userRes.json();
+      if (!gUser.email) throw new Error('Google account email unavailable');
+      oauthProfile = {
+        oauthId: String(gUser.id),
+        email: gUser.email.toLowerCase(),
+        name: gUser.name || gUser.email.split('@')[0],
+        avatar: gUser.picture || '',
+      };
+    } else {
+      const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: cfg.clientId,
+          client_secret: cfg.clientSecret,
+          code: String(code),
+          redirect_uri: cfg.redirectUri,
+        }),
+      });
+      const tokenData = await tokenRes.json();
+      if (!tokenData.access_token) throw new Error('GitHub token exchange failed');
+
+      const ghHeaders = { Authorization: `Bearer ${tokenData.access_token}`, 'User-Agent': 'SkillHire-OAuth' };
+      const [ghUserRes, ghEmailsRes] = await Promise.all([
+        fetch('https://api.github.com/user', { headers: ghHeaders }),
+        fetch('https://api.github.com/user/emails', { headers: ghHeaders }),
+      ]);
+      const ghUser = await ghUserRes.json();
+      const ghEmails = ghEmailsRes.ok ? await ghEmailsRes.json() : [];
+      const primaryEmail = Array.isArray(ghEmails)
+        ? ghEmails.find((e) => e.primary && e.verified)?.email || ghEmails[0]?.email
+        : null;
+      const email = (ghUser.email || primaryEmail || '').toLowerCase();
+      if (!email) throw new Error('Verified GitHub email is required');
+
+      oauthProfile = {
+        oauthId: String(ghUser.id),
+        email,
+        name: ghUser.name || ghUser.login,
+        avatar: ghUser.avatar_url || '',
+        githubLogin: ghUser.login,
+        githubStats: {
+          username: ghUser.login,
+          isVerified: true,
+          publicRepos: ghUser.public_repos || 0,
+          followers: ghUser.followers || 0,
+          syncedAt: new Date(),
+        },
+      };
+    }
+  } catch (err) {
+    return redirectError(err.message || 'OAuth authentication failed');
+  }
+
+  let user = await User.findOne({ email: oauthProfile.email });
+  if (user) {
+    if (!user.isActive) return redirectError('Your account has been suspended');
+    if (user.role === 'admin') return redirectError('Admin accounts must sign in with password');
+    if (!user.oauthId) {
+      user.oauthId = oauthProfile.oauthId;
+      user.isVerified = true;
+      if (!user.avatar && oauthProfile.avatar) user.avatar = oauthProfile.avatar;
+      await user.save({ validateBeforeSave: false });
+    }
+  } else {
+    const chosenRole = statePayload.role === 'employer' ? 'employer' : 'worker';
+    user = await User.create({
+      name: oauthProfile.name,
+      email: oauthProfile.email,
+      role: chosenRole,
+      authProvider: provider,
+      oauthId: oauthProfile.oauthId,
+      avatar: oauthProfile.avatar,
+      isVerified: true,
+    });
+    if (chosenRole === 'worker') {
+      await WorkerProfile.create({ userId: user._id });
+    } else {
+      await EmployerProfile.create({ userId: user._id });
+    }
+  }
+
+  if (provider === 'github' && user.role === 'worker' && oauthProfile.githubLogin) {
+    await WorkerProfile.findOneAndUpdate(
+      { userId: user._id },
+      {
+        $set: {
+          githubUrl: `https://github.com/${oauthProfile.githubLogin}`,
+          githubStats: oauthProfile.githubStats,
+        },
+      },
+      { upsert: true }
+    );
+  }
+
+  const accessToken = generateAccessToken(user._id);
+  const refreshToken = generateRefreshToken(user._id);
+  return res.redirect(
+    `${primaryClientUrl}/auth/callback#accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}`
+  );
+});
+
 module.exports = {
   register,
   login,
@@ -312,5 +537,8 @@ module.exports = {
   forgotPassword,
   resetPassword,
   getPlatformStats,
+  getOAuthProviders,
+  startOAuth,
+  handleOAuthCallback,
 };
 

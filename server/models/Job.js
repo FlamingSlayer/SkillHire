@@ -119,6 +119,19 @@ const jobSchema = new mongoose.Schema(
       enum: ['none', 'held', 'released', 'disputed', 'refunded'],
       default: 'none',
     },
+    milestones: [
+      {
+        title: { type: String, required: true, trim: true },
+        percentage: { type: Number, required: true, min: 1, max: 100 },
+        amount: { type: Number, required: true, min: 1 },
+        status: {
+          type: String,
+          enum: ['pending', 'released'],
+          default: 'pending',
+        },
+        releasedAt: { type: Date },
+      },
+    ],
   },
   {
     timestamps: true,

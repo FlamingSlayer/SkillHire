@@ -80,6 +80,7 @@ export const authAPI = {
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
   resetPassword: (data) => api.post('/auth/reset-password', data),
   getPlatformStats: () => api.get('/auth/platform-stats'),
+  getOAuthProviders: () => api.get('/auth/oauth/providers'),
 };
 
 // ==================== WORKERS ====================
@@ -99,6 +100,7 @@ export const employerAPI = {
   getProfile: () => api.get('/employers/profile'),
   updateProfile: (data) => api.put('/employers/profile', data),
   getEmployerById: (id) => api.get(`/employers/${id}`),
+  inviteWorker: (data) => api.post('/employers/invite', data),
 };
 
 // ==================== SKILLS ====================
@@ -264,6 +266,8 @@ export const escrowAPI = {
   verifyTopUp: (data) => api.post('/escrow/topup/verify', data),
   withdraw: (data) => api.post('/escrow/withdraw', data),
   release: (jobId) => api.post(`/escrow/release/${jobId}`),
+  releaseMilestone: (jobId, milestoneIndex) =>
+    api.post(`/escrow/release/${jobId}/milestone/${milestoneIndex}`),
   getByJob: (jobId) => api.get(`/escrow/job/${jobId}`),
 };
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { applicationAPI, jobAPI, workerAPI } from '@/services/api';
+import { useNavigate, Link } from 'react-router-dom';
+import { applicationAPI, jobAPI, workerAPI, matchingAPI, employerAPI } from '@/services/api';
 import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -338,16 +338,57 @@ export function EmployerApplicationsPage() {
 export function RecommendedWorkersPage() {
   const navigate = useNavigate();
   const [workers, setWorkers] = useState([]);
+  const [openJobs, setOpenJobs] = useState([]);
+  const [selectedMatchJobId, setSelectedMatchJobId] = useState('');
+  const [invitingWorkerId, setInvitingWorkerId] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    workerAPI.searchWorkers()
-      .then((res) => {
-        setWorkers(res.data.data.workers || []);
+    Promise.all([
+      workerAPI.searchWorkers().catch(() => ({ data: { data: { workers: [] } } })),
+      jobAPI.getMyJobs({ status: 'open', limit: 25 }).catch(() => ({ data: { data: { jobs: [] } } })),
+    ])
+      .then(([workerRes, jobRes]) => {
+        setWorkers(workerRes.data?.data?.workers || []);
+        setOpenJobs(jobRes.data?.data?.jobs || []);
       })
-      .catch(() => toast.error('Failed to load workers'))
       .finally(() => setLoading(false));
   }, []);
+
+  const handleJobFilterChange = async (jobId) => {
+    setSelectedMatchJobId(jobId);
+    setLoading(true);
+    try {
+      if (!jobId) {
+        const res = await workerAPI.searchWorkers();
+        setWorkers(res.data?.data?.workers || []);
+      } else {
+        const res = await matchingAPI.getRecommendedWorkers(jobId);
+        setWorkers(res.data?.data?.workers || []);
+      }
+    } catch {
+      toast.error('Failed to rank workers');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleInviteWorker = async (workerId) => {
+    const targetJobId = selectedMatchJobId || openJobs[0]?._id;
+    if (!targetJobId) {
+      toast.error('Post an open job first to send invitations.');
+      return;
+    }
+    setInvitingWorkerId(workerId);
+    try {
+      const res = await employerAPI.inviteWorker({ workerId, jobId: targetJobId });
+      toast.success(res.data?.message || 'Invitation sent!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to invite specialist');
+    } finally {
+      setInvitingWorkerId(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -359,9 +400,29 @@ export function RecommendedWorkersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Find & Discover Workers</h1>
-        <p className="text-sm text-muted-foreground">Browse verified tech workers ranked by skills, reputation, and reliability</p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Find & Discover Workers</h1>
+          <p className="text-sm text-muted-foreground">Browse verified tech workers ranked by skills, reputation, and reliability</p>
+        </div>
+
+        {openJobs.length > 0 && (
+          <div className="w-full sm:w-72">
+            <label className="text-xs font-medium text-muted-foreground block mb-1">
+              Match & Invite for Open Job
+            </label>
+            <select
+              value={selectedMatchJobId}
+              onChange={(e) => handleJobFilterChange(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs"
+            >
+              <option value="">All Specialists (Sorted by Rating)</option>
+              {openJobs.map((j) => (
+                <option key={j._id} value={j._id}>{j.title}</option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {workers.length === 0 ? (
@@ -375,18 +436,32 @@ export function RecommendedWorkersPage() {
             const u = item.user || {};
             const p = item.profile || {};
             const workerSkills = item.skills || [];
+            const matchScore = item.matchInfo?.totalScore;
             return (
               <Card key={u._id || p._id} className="hover:border-primary/30 transition-all border-border bg-card">
-                <CardHeader className="flex flex-row items-center gap-4 pb-2">
-                  <Avatar className="h-12 w-12 border border-primary/30">
-                    <AvatarFallback>{u.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <CardTitle className="text-base">{u.name || 'Worker'}</CardTitle>
-                    <p className="text-xs text-muted-foreground capitalize">
-                      {p.preferredWorkType || 'remote'} • {p.availability || 'available'}
-                    </p>
+                <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar className="h-12 w-12 border border-primary/30 shrink-0">
+                      <AvatarFallback>{u.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      {u._id ? (
+                        <Link to={`/workers/${u._id}`} className="hover:text-primary transition-colors">
+                          <CardTitle className="text-base truncate">{u.name || 'Worker'}</CardTitle>
+                        </Link>
+                      ) : (
+                        <CardTitle className="text-base truncate">{u.name || 'Worker'}</CardTitle>
+                      )}
+                      <p className="text-xs text-muted-foreground capitalize">
+                        {p.preferredWorkType || 'remote'} • {p.availability || 'available'}
+                      </p>
+                    </div>
                   </div>
+                  {Number.isFinite(matchScore) && (
+                    <Badge variant="success" className="text-xs shrink-0">
+                      {Math.round(matchScore)}% Match
+                    </Badge>
+                  )}
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex items-center justify-between text-xs">
@@ -407,18 +482,34 @@ export function RecommendedWorkersPage() {
                     </div>
                   )}
                   {u._id && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full text-xs"
-                      onClick={() =>
-                        navigate(
-                          `/employer/chat?with=${u._id}&name=${encodeURIComponent(u.name || 'Worker')}&role=worker`
-                        )
-                      }
-                    >
-                      Message Specialist
-                    </Button>
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <Link to={`/workers/${u._id}`}>
+                        <Button size="sm" variant="outline" className="w-full text-xs">
+                          View Profile
+                        </Button>
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="w-full text-xs"
+                        disabled={invitingWorkerId === u._id || openJobs.length === 0}
+                        onClick={() => handleInviteWorker(u._id)}
+                      >
+                        {invitingWorkerId === u._id ? 'Inviting...' : 'Invite to Job'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="col-span-2 w-full text-xs"
+                        onClick={() =>
+                          navigate(
+                            `/employer/chat?with=${u._id}&name=${encodeURIComponent(u.name || 'Worker')}&role=worker`
+                          )
+                        }
+                      >
+                        Message Specialist
+                      </Button>
+                    </div>
                   )}
                 </CardContent>
               </Card>

@@ -60,16 +60,35 @@ const holdEscrow = async (jobId, employerId, workerId, rawAmount) => {
 
     // Auto-release window is 48 hours after deadline/submission
     const autoReleaseAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    const jobDoc = await Job.findById(jobId).select('milestones');
+    const hasMilestones = Array.isArray(jobDoc?.milestones) && jobDoc.milestones.length > 0;
 
-    const escrow = await Escrow.create({
-      jobId,
-      employerId,
-      workerId,
-      amount,
-      status: 'held',
-      autoReleaseAt,
-      notes: `Funds securely locked in escrow for job ${jobId}`,
-    });
+    let escrow;
+    if (hasMilestones) {
+      const records = jobDoc.milestones.map((m, idx) => ({
+        jobId,
+        employerId,
+        workerId,
+        amount: m.amount,
+        status: 'held',
+        autoReleaseAt,
+        milestoneIndex: idx,
+        milestoneTitle: m.title,
+        notes: `Milestone ${idx + 1} (${m.title}) locked in escrow`,
+      }));
+      const created = await Escrow.insertMany(records);
+      escrow = created[0];
+    } else {
+      escrow = await Escrow.create({
+        jobId,
+        employerId,
+        workerId,
+        amount,
+        status: 'held',
+        autoReleaseAt,
+        notes: `Funds securely locked in escrow for job ${jobId}`,
+      });
+    }
 
     await Job.findByIdAndUpdate(jobId, { escrowStatus: 'held' });
 
@@ -78,7 +97,9 @@ const holdEscrow = async (jobId, employerId, workerId, rawAmount) => {
       workerId,
       'escrow-held',
       'Escrow Funded',
-      `₹${amount} has been securely locked in escrow for this project. Safe to begin work!`,
+      hasMilestones
+        ? `₹${amount} across ${jobDoc.milestones.length} milestones has been securely locked in escrow.`
+        : `₹${amount} has been securely locked in escrow for this project. Safe to begin work!`,
       'job',
       jobId
     );
@@ -90,8 +111,81 @@ const holdEscrow = async (jobId, employerId, workerId, rawAmount) => {
   }
 };
 
+const settleSingleEscrowRecord = async (escrow) => {
+  const { employerId, workerId: escrowWorkerId, amount, jobId, milestoneIndex } = escrow;
+
+  const employerProfile = await EmployerProfile.findOne({ userId: employerId });
+  if (employerProfile) {
+    employerProfile.escrowHeld = Math.max(0, (employerProfile.escrowHeld || 0) - amount);
+    await employerProfile.save();
+  }
+
+  let workerProfile = await WorkerProfile.findOne({ userId: escrowWorkerId });
+  if (!workerProfile) {
+    workerProfile = await WorkerProfile.create({ userId: escrowWorkerId });
+  }
+  workerProfile.escrowHeld = Math.max(0, (workerProfile.escrowHeld || 0) - amount);
+  workerProfile.walletBalance = (workerProfile.walletBalance || 0) + amount;
+  await workerProfile.save();
+
+  if (milestoneIndex !== null && milestoneIndex !== undefined) {
+    await Job.updateOne(
+      { _id: jobId },
+      {
+        $set: {
+          [`milestones.${milestoneIndex}.status`]: 'released',
+          [`milestones.${milestoneIndex}.releasedAt`]: new Date(),
+        },
+      }
+    );
+  }
+};
+
 /**
- * Release escrow to worker upon deliverable approval or dispute resolution
+ * Release a specific milestone escrow payout to worker
+ */
+const releaseMilestoneEscrow = async (jobId, workerId, milestoneIndex) => {
+  const idx = Number(milestoneIndex);
+  if (!Number.isInteger(idx) || idx < 0) {
+    const err = new Error('Invalid milestone index');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const query = { jobId, milestoneIndex: idx, status: 'held' };
+  if (workerId) query.workerId = workerId;
+
+  const escrow = await Escrow.findOneAndUpdate(
+    query,
+    { $set: { status: 'released', releasedAt: new Date() } },
+    { new: true }
+  );
+  if (!escrow) return null;
+
+  await settleSingleEscrowRecord(escrow);
+
+  const remainingHeld = await Escrow.countDocuments({
+    jobId,
+    status: { $in: ['held', 'disputed'] },
+  });
+  if (remainingHeld === 0) {
+    await Job.findByIdAndUpdate(jobId, { escrowStatus: 'released' });
+  }
+
+  await createNotification(
+    escrow.workerId,
+    'payment-released',
+    'Milestone Payout Released!',
+    `₹${escrow.amount} for milestone "${escrow.milestoneTitle || `#${idx + 1}`}" has been added to your wallet.`,
+    'escrow',
+    jobId
+  );
+
+  return escrow;
+};
+
+/**
+ * Release all remaining held escrow payouts for a job/worker upon deliverable approval
  */
 const releaseEscrow = async (jobId, workerId = null, { includeDisputed = false } = {}) => {
   try {
@@ -101,31 +195,19 @@ const releaseEscrow = async (jobId, workerId = null, { includeDisputed = false }
     };
     if (workerId) query.workerId = workerId;
 
-    // Atomically transition status before modifying balances to prevent concurrent double-release
-    const escrow = await Escrow.findOneAndUpdate(
-      query,
-      { $set: { status: 'released', releasedAt: new Date() } },
-      { new: true }
-    );
-    if (!escrow) return null;
-
-    const { employerId, workerId: escrowWorkerId, amount } = escrow;
-
-    // Safely decrement employer escrow held (never below 0)
-    const employerProfile = await EmployerProfile.findOne({ userId: employerId });
-    if (employerProfile) {
-      employerProfile.escrowHeld = Math.max(0, (employerProfile.escrowHeld || 0) - amount);
-      await employerProfile.save();
+    const releasedList = [];
+    while (true) {
+      const escrow = await Escrow.findOneAndUpdate(
+        query,
+        { $set: { status: 'released', releasedAt: new Date() } },
+        { new: true }
+      );
+      if (!escrow) break;
+      await settleSingleEscrowRecord(escrow);
+      releasedList.push(escrow);
     }
 
-    // Safely release to worker balance
-    let workerProfile = await WorkerProfile.findOne({ userId: escrowWorkerId });
-    if (!workerProfile) {
-      workerProfile = await WorkerProfile.create({ userId: escrowWorkerId });
-    }
-    workerProfile.escrowHeld = Math.max(0, (workerProfile.escrowHeld || 0) - amount);
-    workerProfile.walletBalance = (workerProfile.walletBalance || 0) + amount;
-    await workerProfile.save();
+    if (releasedList.length === 0) return null;
 
     const remainingHeld = await Escrow.countDocuments({
       jobId,
@@ -135,17 +217,17 @@ const releaseEscrow = async (jobId, workerId = null, { includeDisputed = false }
       await Job.findByIdAndUpdate(jobId, { escrowStatus: 'released' });
     }
 
-    // Notify worker of payout
+    const totalReleased = releasedList.reduce((sum, e) => sum + e.amount, 0);
     await createNotification(
-      escrowWorkerId,
+      releasedList[0].workerId,
       'payment-released',
       'Payment Released!',
-      `₹${amount} from Smart Escrow has been added to your wallet balance.`,
+      `₹${totalReleased} from Smart Escrow has been added to your wallet balance.`,
       'escrow',
       jobId
     );
 
-    return escrow;
+    return releasedList[0];
   } catch (error) {
     console.error('Error releasing escrow:', error);
     throw error;
@@ -275,6 +357,7 @@ const startEscrowScheduler = (intervalMs = 15 * 60 * 1000) => {
 module.exports = {
   holdEscrow,
   releaseEscrow,
+  releaseMilestoneEscrow,
   refundEscrow,
   processAutoReleaseEscrows,
   startEscrowScheduler,

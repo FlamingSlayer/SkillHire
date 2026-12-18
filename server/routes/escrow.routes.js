@@ -9,6 +9,7 @@ const {
   verifyWalletTopUp,
   withdrawWorkerWallet,
   releaseEscrowByJob,
+  releaseMilestoneByJob,
   getJobEscrow,
 } = require('../controllers/escrow.controller');
 
@@ -21,5 +22,6 @@ router.post('/topup/verify', authorize('employer', 'admin'), verifyWalletTopUp);
 router.post('/withdraw', authorize('worker'), withdrawWorkerWallet);
 router.get('/job/:jobId', getJobEscrow);
 router.post('/release/:jobId', authorize('employer', 'admin'), releaseEscrowByJob);
+router.post('/release/:jobId/milestone/:milestoneIndex', authorize('employer', 'admin'), releaseMilestoneByJob);
 
 module.exports = router;

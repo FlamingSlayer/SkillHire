@@ -1,6 +1,7 @@
 const EmployerProfile = require('../models/EmployerProfile');
 const User = require('../models/User');
 const Job = require('../models/Job');
+const { createNotification } = require('../services/notification.service');
 const { asyncHandler, apiResponse, sanitizeHttpUrl } = require('../utils/helpers');
 
 const getMyProfile = asyncHandler(async (req, res) => {
@@ -52,7 +53,7 @@ const getEmployerById = asyncHandler(async (req, res) => {
     return apiResponse(res, 404, false, 'Employer not found');
   }
 
-  const profile = await EmployerProfile.findOne({ userId: req.params.id });
+  const profile = await EmployerProfile.findOne({ userId: req.params.id }).select('-walletBalance -escrowHeld');
   const jobsPosted = await Job.countDocuments({ employerId: req.params.id });
   const jobsCompleted = await Job.countDocuments({ employerId: req.params.id, status: 'completed' });
 
@@ -63,4 +64,35 @@ const getEmployerById = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = { getMyProfile, updateProfile, getEmployerById };
+// Employer invites a specialist directly to apply for one of their open jobs
+const inviteWorkerToJob = asyncHandler(async (req, res) => {
+  const { workerId, jobId, note } = req.body;
+  if (!workerId || !jobId) {
+    return apiResponse(res, 400, false, 'workerId and jobId are required');
+  }
+
+  const [worker, job] = await Promise.all([
+    User.findOne({ _id: workerId, role: 'worker', isActive: true }).select('name'),
+    Job.findOne({ _id: jobId, employerId: req.user._id, status: 'open' }).select('title budget'),
+  ]);
+
+  if (!worker) return apiResponse(res, 404, false, 'Worker not found');
+  if (!job) return apiResponse(res, 404, false, 'Open job owned by you not found');
+
+  const safeNote = typeof note === 'string' && note.trim() ? ` — "${note.trim().slice(0, 160)}"` : '';
+  await createNotification(
+    workerId,
+    'job-invitation',
+    'Direct Job Invitation',
+    `${req.user.name} invited you to apply for "${job.title}" (₹${Number(job.budget || 0).toLocaleString()})${safeNote}`,
+    'job',
+    job._id
+  );
+
+  apiResponse(res, 201, true, `Invitation sent to ${worker.name} for "${job.title}"`, {
+    workerId,
+    jobId: job._id,
+  });
+});
+
+module.exports = { getMyProfile, updateProfile, getEmployerById, inviteWorkerToJob };

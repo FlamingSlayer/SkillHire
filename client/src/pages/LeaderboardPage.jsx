@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -52,7 +53,7 @@ export default function LeaderboardPage() {
           <h1 className="font-display text-2xl font-bold text-foreground">Leaderboard</h1>
           <Badge variant="outline">Top Specialists</Badge>
         </div>
-        <span className="font-mono text-xs text-muted-foreground">Last updated: December 15, 2026</span>
+        <span className="font-mono text-xs text-muted-foreground">Live Rankings</span>
       </div>
 
       {/* Filters */}
@@ -102,7 +103,9 @@ export default function LeaderboardPage() {
                   <Avatar className="h-16 w-16 mx-auto mb-3">
                     <AvatarFallback className="text-xl font-bold">{entry.user.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
                   </Avatar>
-                  <h3 className="font-bold text-lg">{entry.user.name}</h3>
+                  <Link to={`/workers/${entry.user._id}`} className="hover:text-primary transition-colors">
+                    <h3 className="font-bold text-lg">{entry.user.name}</h3>
+                  </Link>
                   {entry.user.location && (
                     <p className="text-xs text-muted-foreground flex items-center justify-center gap-1 mt-1">
                       <MapPin size={10} /> {entry.user.location}
@@ -157,7 +160,9 @@ export default function LeaderboardPage() {
                                 <AvatarFallback className="text-xs">{entry.user.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
                               </Avatar>
                               <div>
-                                <p className="text-sm font-medium">{entry.user.name}</p>
+                                <Link to={`/workers/${entry.user._id}`} className="hover:text-primary transition-colors">
+                                  <p className="text-sm font-medium">{entry.user.name}</p>
+                                </Link>
                                 {entry.user.location && (
                                   <p className="text-[10px] text-muted-foreground">{entry.user.location}</p>
                                 )}

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Wallet, Shield, ArrowUpRight, ArrowDownLeft, Clock,
-  CheckCircle, AlertCircle, RefreshCw, Lock, DollarSign
+  CheckCircle, AlertCircle, RefreshCw, Lock, DollarSign, FileText
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
@@ -121,6 +121,53 @@ export default function WalletEscrowPage() {
     } finally {
       setProcessingWalletAction(false);
     }
+  };
+
+  const escapeHtml = (val) =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const downloadEscrowInvoice = (tx) => {
+    const win = window.open('', '_blank', 'width=800,height=700');
+    if (!win) {
+      toast.error('Allow popups to print or save invoice PDF');
+      return;
+    }
+    const invoiceNo = `SH-${String(tx._id || '').slice(-8).toUpperCase()}`;
+    const counterparty = user?.role === 'worker' ? tx.employerId?.name : tx.workerId?.name;
+    win.document.write(`
+      <html>
+        <head>
+          <title>SkillHire Escrow Invoice ${escapeHtml(invoiceNo)}</title>
+          <style>
+            body { font-family: Arial, sans-serif; max-width: 720px; margin: 36px auto; color: #111827; padding: 0 20px; }
+            .hdr { display: flex; justify-content: space-between; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 20px; }
+            .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+            .total { font-size: 18px; font-weight: bold; margin-top: 16px; display: flex; justify-content: space-between; }
+            .meta { color: #6b7280; font-size: 12px; margin-top: 28px; }
+          </style>
+        </head>
+        <body>
+          <div class="hdr">
+            <div><h2 style="margin:0;">SkillHire Escrow Statement</h2><p style="margin:4px 0 0;color:#6b7280;font-size:13px;">Contract Payment Receipt</p></div>
+            <div style="text-align:right;font-size:13px;"><strong>Invoice #${escapeHtml(invoiceNo)}</strong><br/>${escapeHtml(new Date(tx.createdAt).toLocaleDateString())}</div>
+          </div>
+          <div class="row"><span>Job / Contract</span><strong>${escapeHtml(tx.jobId?.title || 'Micro Task Assignment')}</strong></div>
+          ${tx.milestoneTitle ? `<div class="row"><span>Milestone</span><span>${escapeHtml(tx.milestoneTitle)}</span></div>` : ''}
+          <div class="row"><span>${user?.role === 'worker' ? 'Client / Employer' : 'Specialist / Worker'}</span><span>${escapeHtml(counterparty || 'SkillHire User')}</span></div>
+          <div class="row"><span>Escrow Status</span><span style="text-transform:uppercase;">${escapeHtml(tx.status)}</span></div>
+          ${tx.releasedAt ? `<div class="row"><span>Released Date</span><span>${escapeHtml(new Date(tx.releasedAt).toLocaleString())}</span></div>` : ''}
+          <div class="total"><span>Escrow Amount</span><span>${escapeHtml(tx.currency || '₹')}${escapeHtml(Number(tx.amount || 0).toLocaleString())}</span></div>
+          <p class="meta">Generated from SkillHire Smart Escrow Ledger • Contract Ref: ${escapeHtml(tx._id)}</p>
+        </body>
+      </html>
+    `);
+    win.document.close();
+    setTimeout(() => win.print(), 250);
   };
 
   const handleWorkerWithdraw = async (e) => {
@@ -366,14 +413,19 @@ export default function WalletEscrowPage() {
                     <th className="pb-3 font-medium">Amount</th>
                     <th className="pb-3 font-medium">Escrow Status</th>
                     <th className="pb-3 font-medium">Date</th>
-                    {user?.role === 'employer' && <th className="pb-3 font-medium">Actions</th>}
+                    <th className="pb-3 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
                   {data.transactions.map((tx) => (
                     <tr key={tx._id} className="hover:bg-secondary/30 transition-colors">
-                      <td className="py-3 font-medium text-foreground max-w-xs truncate">
-                        {tx.jobId?.title || 'Micro Task Assignment'}
+                      <td className="py-3 font-medium text-foreground max-w-xs">
+                        <div className="truncate">{tx.jobId?.title || 'Micro Task Assignment'}</div>
+                        {tx.milestoneTitle && (
+                          <div className="text-[11px] font-mono text-muted-foreground">
+                            Milestone: {tx.milestoneTitle}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 text-muted-foreground">
                         {user?.role === 'worker' ? tx.employerId?.name : tx.workerId?.name}
@@ -398,20 +450,39 @@ export default function WalletEscrowPage() {
                       <td className="py-3 text-muted-foreground">
                         {new Date(tx.createdAt).toLocaleDateString()}
                       </td>
-                      {user?.role === 'employer' && (
-                        <td className="py-3">
-                          {tx.status === 'held' && tx.jobId?._id && (
+                      <td className="py-3">
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => downloadEscrowInvoice(tx)}
+                            className="h-7 px-2 text-xs gap-1"
+                            title="Print or save PDF invoice"
+                          >
+                            <FileText size={12} /> Invoice
+                          </Button>
+                          {user?.role === 'employer' && tx.status === 'held' && tx.jobId?._id && (
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => setConfirmReleaseJobId(tx.jobId._id)}
+                              onClick={() =>
+                                tx.milestoneIndex !== null && tx.milestoneIndex !== undefined
+                                  ? escrowAPI
+                                      .releaseMilestone(tx.jobId._id, tx.milestoneIndex)
+                                      .then(() => {
+                                        toast.success('Milestone released!');
+                                        fetchWallet();
+                                      })
+                                      .catch((e) => toast.error(e.response?.data?.message || 'Release failed'))
+                                  : setConfirmReleaseJobId(tx.jobId._id)
+                              }
                               className="h-7 text-xs"
                             >
-                              Release Payout
+                              {tx.milestoneTitle ? 'Release Milestone' : 'Release Payout'}
                             </Button>
                           )}
-                        </td>
-                      )}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

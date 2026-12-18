@@ -230,36 +230,80 @@ export function TakeAssessmentPage() {
   }
 
   if (result) {
+    const diffEntries = Object.entries(result.difficultyBreakdown || {}).filter(([, v]) => v.total > 0);
     return (
-      <Card className="max-w-xl mx-auto text-center p-6 border-border bg-card">
-        <CardContent className="space-y-4">
-          <div className="p-4 rounded-full bg-primary/10 w-fit mx-auto">
+      <Card className="max-w-2xl mx-auto p-6 border-border bg-card">
+        <CardContent className="space-y-5">
+          <div className="text-center space-y-3">
+            <div className="p-4 rounded-full bg-primary/10 w-fit mx-auto">
+              {result.cheatingFlag ? (
+                <AlertTriangle size={48} className="text-rose-500" />
+              ) : result.passed ? (
+                <CheckCircle size={48} className="text-emerald-400" />
+              ) : (
+                <AlertTriangle size={48} className="text-amber-400" />
+              )}
+            </div>
+
+            <h2 className="text-2xl font-bold">
+              {result.cheatingFlag
+                ? 'Proctoring Violation Flagged'
+                : result.passed
+                ? 'Skill Verified!'
+                : 'Assessment Complete'}
+            </h2>
+
             {result.cheatingFlag ? (
-              <AlertTriangle size={48} className="text-rose-500" />
-            ) : result.passed ? (
-              <CheckCircle size={48} className="text-emerald-400" />
+              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+                <p className="font-semibold mb-1">Violation: {result.tabSwitchCount} unauthorized tab switches detected.</p>
+                <p className="text-muted-foreground">External searches and AI assistant prompts are prohibited. Skill verification was denied.</p>
+              </div>
             ) : (
-              <AlertTriangle size={48} className="text-amber-400" />
+              <p className="text-muted-foreground">
+                You scored <span className="font-bold text-foreground">{result.percentage}%</span> (Passing score: {result.passingScore}%)
+              </p>
             )}
           </div>
 
-          <h2 className="text-2xl font-bold">
-            {result.cheatingFlag
-              ? 'Proctoring Violation Flagged'
-              : result.passed
-              ? 'Skill Verified!'
-              : 'Assessment Complete'}
-          </h2>
-
-          {result.cheatingFlag ? (
-            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
-              <p className="font-semibold mb-1">Violation: {result.tabSwitchCount} unauthorized tab switches detected.</p>
-              <p className="text-muted-foreground">External searches and AI assistant prompts are prohibited. Skill verification was denied.</p>
+          {!result.cheatingFlag && diffEntries.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              {diffEntries.map(([level, stats]) => (
+                <div key={level} className="p-2.5 rounded-md border border-border bg-secondary/30 flex items-center justify-between">
+                  <span className="capitalize font-medium text-muted-foreground">{level}</span>
+                  <span className="font-mono font-semibold text-foreground">{stats.correct}/{stats.total}</span>
+                </div>
+              ))}
             </div>
-          ) : (
-            <p className="text-muted-foreground">
-              You scored <span className="font-bold text-foreground">{result.percentage}%</span> (Passing score: {result.passingScore}%)
-            </p>
+          )}
+
+          {!result.cheatingFlag && Array.isArray(result.questionBreakdown) && result.questionBreakdown.length > 0 && (
+            <div className="space-y-2 text-left pt-2 border-t border-border">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Question Review Breakdown
+              </p>
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                {result.questionBreakdown.map((qb, i) => (
+                  <div
+                    key={qb.questionId || i}
+                    className={`p-2.5 rounded-md border text-xs ${
+                      qb.isCorrect
+                        ? 'bg-emerald-500/5 border-emerald-500/30'
+                        : 'bg-rose-500/5 border-rose-500/30'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-medium text-foreground">{i + 1}. {qb.questionText}</span>
+                      <Badge variant={qb.isCorrect ? 'success' : 'destructive'} className="text-[10px] shrink-0">
+                        {qb.isCorrect ? 'Correct' : 'Review'}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Your answer: <span className="text-foreground">{qb.selectedText}</span>
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
 
           <div className="flex items-center justify-center gap-2 pt-2">

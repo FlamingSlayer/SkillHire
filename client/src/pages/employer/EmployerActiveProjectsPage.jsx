@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { jobAPI, applicationAPI, feedbackAPI } from '@/services/api';
+import { jobAPI, applicationAPI, feedbackAPI, escrowAPI } from '@/services/api';
 import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -81,6 +81,16 @@ export default function EmployerActiveProjectsPage() {
       fetchActiveProjects();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not review submission');
+    }
+  };
+
+  const handleReleaseMilestone = async (jobId, milestoneIndex) => {
+    try {
+      const res = await escrowAPI.releaseMilestone(jobId, milestoneIndex);
+      toast.success(res.data?.message || 'Milestone payout released!');
+      fetchActiveProjects();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not release milestone');
     }
   };
 
@@ -204,6 +214,43 @@ export default function EmployerActiveProjectsPage() {
                 </CardHeader>
 
                 <CardContent className="p-5 space-y-4">
+                  {Array.isArray(job.milestones) && job.milestones.length > 0 && (
+                    <div className="p-3.5 rounded-lg border border-border bg-secondary/20 space-y-2">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                        Escrow Milestones ({job.milestones.length})
+                      </span>
+                      <div className="space-y-2">
+                        {job.milestones.map((ms, mIdx) => (
+                          <div key={mIdx} className="flex flex-wrap items-center justify-between gap-2 text-xs p-2 rounded bg-card border border-border/60">
+                            <div>
+                              <span className="font-semibold text-foreground">
+                                {mIdx + 1}. {ms.title}
+                              </span>
+                              <span className="ml-2 font-mono text-muted-foreground">
+                                ({ms.percentage}% · ₹{Number(ms.amount || 0).toLocaleString()})
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge variant={ms.status === 'released' ? 'success' : 'secondary'} className="capitalize text-[10px]">
+                                {ms.status}
+                              </Badge>
+                              {ms.status !== 'released' && job.status === 'in-progress' && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs"
+                                  onClick={() => handleReleaseMilestone(job._id, mIdx)}
+                                >
+                                  Release ₹{Number(ms.amount || 0).toLocaleString()}
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div>
                     <span className="text-xs font-semibold text-muted-foreground block mb-2">
                       Deliverables Submitted by Workers ({subs.length}):

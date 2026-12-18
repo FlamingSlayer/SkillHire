@@ -4,6 +4,7 @@ const Skill = require('../models/Skill');
 const { asyncHandler, apiResponse } = require('../utils/helpers');
 const {
   getSupportedLanguages,
+  getStarterTemplates,
   executeChallengeSuite,
 } = require('../services/codeRunner.service');
 
@@ -305,6 +306,7 @@ const getChallengeById = asyncHandler(async (req, res) => {
   apiResponse(res, 200, true, 'Challenge retrieved', {
     challenge: {
       ...challenge.toObject(),
+      starterTemplates: getStarterTemplates(challenge),
       testCases: safeTestCases,
     },
   });

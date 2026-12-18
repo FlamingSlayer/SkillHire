@@ -171,7 +171,50 @@ const resolveDispute = asyncHandler(async (req, res) => {
     dispute._id
   );
 
+  const { logAdminAction } = require('../services/audit.service');
+  await logAdminAction({
+    adminId: req.user._id,
+    action: 'dispute.resolve',
+    targetType: 'dispute',
+    targetId: dispute._id,
+    details: `Resolved dispute on "${jobTitle}" as ${status}`,
+  });
+
   apiResponse(res, 200, true, 'Dispute resolved', { dispute });
 });
 
-module.exports = { raiseDispute, getMyDisputes, getAllDisputes, resolveDispute };
+// Admin: Chronological evidence timeline for a dispute (submissions + chat messages + escrow events)
+const getDisputeEvidence = asyncHandler(async (req, res) => {
+  const Message = require('../models/Message');
+  const Conversation = require('../models/Conversation');
+  const WorkSubmission = require('../models/WorkSubmission');
+
+  const dispute = await Dispute.findById(req.params.id)
+    .populate('jobId', 'title budget status escrowStatus')
+    .populate('raisedBy', 'name email role')
+    .populate('againstUser', 'name email role');
+  if (!dispute) return apiResponse(res, 404, false, 'Dispute not found');
+
+  const partyIds = [dispute.raisedBy._id, dispute.againstUser._id];
+  const [submissions, escrows, conversation] = await Promise.all([
+    WorkSubmission.find({ jobId: dispute.jobId?._id }).populate('workerId', 'name').sort({ createdAt: 1 }),
+    Escrow.find({ jobId: dispute.jobId?._id }).sort({ createdAt: 1 }),
+    Conversation.findOne({ participants: { $all: partyIds } }),
+  ]);
+
+  const messages = conversation
+    ? await Message.find({ conversationId: conversation._id })
+        .populate('senderId', 'name role')
+        .sort({ createdAt: 1 })
+        .limit(100)
+    : [];
+
+  apiResponse(res, 200, true, 'Dispute evidence retrieved', {
+    dispute,
+    submissions,
+    escrows,
+    messages,
+  });
+});
+
+module.exports = { raiseDispute, getMyDisputes, getAllDisputes, resolveDispute, getDisputeEvidence };

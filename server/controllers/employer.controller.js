@@ -40,7 +40,7 @@ const updateProfile = asyncHandler(async (req, res) => {
       ...(cleanWebsite !== undefined && { website: cleanWebsite }),
       ...(companySize !== undefined && { companySize }),
     },
-    { new: true, runValidators: true, upsert: true }
+    { returnDocument: 'after', runValidators: true, upsert: true }
   );
 
   const user = await User.findById(req.user._id);
@@ -53,14 +53,47 @@ const getEmployerById = asyncHandler(async (req, res) => {
     return apiResponse(res, 404, false, 'Employer not found');
   }
 
-  const profile = await EmployerProfile.findOne({ userId: req.params.id }).select('-walletBalance -escrowHeld');
-  const jobsPosted = await Job.countDocuments({ employerId: req.params.id });
-  const jobsCompleted = await Job.countDocuments({ employerId: req.params.id, status: 'completed' });
+  const Feedback = require('../models/Feedback');
+  const [profile, jobsPosted, jobsCompleted, openJobs, feedbacks] = await Promise.all([
+    EmployerProfile.findOne({ userId: req.params.id }).select('-walletBalance -escrowHeld'),
+    Job.countDocuments({ employerId: req.params.id }),
+    Job.countDocuments({ employerId: req.params.id, status: 'completed' }),
+    Job.find({ employerId: req.params.id, status: 'open' })
+      .populate('requiredSkills.skillId', 'name')
+      .select('title budget duration category workType location requiredSkills createdAt')
+      .sort({ createdAt: -1 })
+      .limit(10),
+    Feedback.find({ toUserId: req.params.id, isRevealed: true })
+      .populate('fromUserId', 'name avatar')
+      .populate('jobId', 'title')
+      .sort({ createdAt: -1 })
+      .limit(10),
+  ]);
+
+  const avgRating = feedbacks.length
+    ? Number((feedbacks.reduce((sum, f) => sum + (f.overallRating || 0), 0) / feedbacks.length).toFixed(1))
+    : null;
 
   apiResponse(res, 200, true, 'Employer profile retrieved', {
-    user: { _id: user._id, name: user.name, avatar: user.avatar, location: user.location },
+    user: {
+      _id: user._id,
+      name: user.name,
+      avatar: user.avatar,
+      location: user.location,
+      isVerified: user.isVerified,
+      createdAt: user.createdAt,
+    },
     profile,
-    stats: { jobsPosted, jobsCompleted },
+    stats: {
+      jobsPosted,
+      jobsCompleted,
+      openJobsCount: openJobs.length,
+      completionRate: jobsPosted > 0 ? Math.round((jobsCompleted / jobsPosted) * 100) : 0,
+      avgRating,
+      reviewCount: feedbacks.length,
+    },
+    openJobs,
+    reviews: feedbacks,
   });
 });
 

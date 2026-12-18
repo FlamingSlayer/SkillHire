@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { jobAPI, applicationAPI, bookmarkAPI } from '@/services/api';
+import { jobAPI, applicationAPI, bookmarkAPI, savedSearchAPI } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Briefcase, Clock, MapPin, Search, Target, CheckCircle, ArrowRight, Building, Bookmark, BookmarkCheck, SlidersHorizontal, Shield } from 'lucide-react';
+import { Briefcase, Clock, MapPin, Search, Target, CheckCircle, ArrowRight, Building, Bookmark, BookmarkCheck, SlidersHorizontal, Shield, Bell, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import FlashTaskRadar from '@/components/flash/FlashTaskRadar';
 
@@ -20,10 +20,52 @@ export function JobDiscoveryPage() {
   const [minBudget, setMinBudget] = useState('');
   const [maxBudget, setMaxBudget] = useState('');
   const [duration, setDuration] = useState('');
+  const [savedSearches, setSavedSearches] = useState([]);
+  const [savingAlert, setSavingAlert] = useState(false);
 
   useEffect(() => {
     fetchBookmarkIds();
+    fetchSavedSearches();
   }, []);
+
+  const fetchSavedSearches = async () => {
+    try {
+      const res = await savedSearchAPI.list();
+      setSavedSearches(res.data?.data?.savedSearches || []);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSaveAlert = async () => {
+    const label = search.trim() || `${workType || 'All'} jobs${minBudget ? ` ₹${minBudget}+` : ''}`;
+    setSavingAlert(true);
+    try {
+      await savedSearchAPI.create({
+        name: label,
+        query: search.trim(),
+        workType,
+        minBudget: minBudget ? Number(minBudget) : 0,
+        maxBudget: maxBudget ? Number(maxBudget) : null,
+      });
+      toast.success(`Alert saved: "${label}"`);
+      fetchSavedSearches();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save search alert');
+    } finally {
+      setSavingAlert(false);
+    }
+  };
+
+  const handleDeleteAlert = async (id) => {
+    try {
+      await savedSearchAPI.remove(id);
+      setSavedSearches((prev) => prev.filter((s) => s._id !== id));
+      toast.success('Alert removed');
+    } catch {
+      toast.error('Failed to remove alert');
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -121,7 +163,43 @@ export function JobDiscoveryPage() {
           <Button variant="outline" size="sm" onClick={() => setShowAdvanced(!showAdvanced)} className="gap-1">
             <SlidersHorizontal size={14} /> Filters
           </Button>
+          <Button variant="outline" size="sm" onClick={handleSaveAlert} disabled={savingAlert} className="gap-1">
+            <Bell size={14} /> {savingAlert ? 'Saving...' : 'Save Alert'}
+          </Button>
         </div>
+
+        {savedSearches.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-muted-foreground font-medium">Saved alerts:</span>
+            {savedSearches.map((alert) => (
+              <span
+                key={alert._id}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary border border-border"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch(alert.query || '');
+                    setWorkType(alert.workType || '');
+                    setMinBudget(alert.minBudget ? String(alert.minBudget) : '');
+                    setMaxBudget(alert.maxBudget ? String(alert.maxBudget) : '');
+                  }}
+                  className="hover:text-primary"
+                >
+                  {alert.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteAlert(alert._id)}
+                  className="text-muted-foreground hover:text-destructive"
+                  title="Delete alert"
+                >
+                  <Trash2 size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Advanced Filters */}
         {showAdvanced && (
@@ -276,7 +354,17 @@ export function JobDetailPage() {
               <Badge variant="outline" className="mb-2 capitalize">{job.type} Job</Badge>
               <h1 className="text-2xl md:text-3xl font-bold">{job.title}</h1>
               <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
-                <Building size={14} /> {employerProfile?.companyName || 'Employer'}
+                <Building size={14} />{' '}
+                {job.employerId?._id || typeof job.employerId === 'string' ? (
+                  <Link
+                    to={`/employers/${job.employerId?._id || job.employerId}`}
+                    className="hover:text-primary hover:underline"
+                  >
+                    {employerProfile?.companyName || job.employerId?.name || 'Employer'}
+                  </Link>
+                ) : (
+                  employerProfile?.companyName || 'Employer'
+                )}
               </p>
             </div>
             <div className="text-right">

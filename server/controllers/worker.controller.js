@@ -68,7 +68,7 @@ const updateProfile = asyncHandler(async (req, res) => {
       ...(cleanGithub !== undefined && { githubUrl: cleanGithub }),
       ...(cleanLinkedin !== undefined && { linkedinUrl: cleanLinkedin }),
     },
-    { new: true, upsert: true, runValidators: true }
+    { returnDocument: 'after', upsert: true, runValidators: true }
   );
 
   const user = await User.findById(req.user._id);
@@ -208,7 +208,7 @@ const updatePrivacy = asyncHandler(async (req, res) => {
       ...(showPhone !== undefined && { showPhone }),
       ...(showLocation !== undefined && { showLocation }),
     },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
 
   apiResponse(res, 200, true, 'Privacy settings updated', { profile });
@@ -254,7 +254,7 @@ const generateGithubChallenge = asyncHandler(async (req, res) => {
         expiresAt,
       },
     },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
 
   apiResponse(res, 200, true, 'Verification challenge generated', {
@@ -478,7 +478,7 @@ const syncGithubProfile = asyncHandler(async (req, res) => {
         expiresAt: null,
       },
     },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
 
   // Auto-generate verified Proof of Work entries for top 3 repositories

@@ -75,6 +75,10 @@ const createJob = asyncHandler(async (req, res) => {
     { $inc: { totalJobsPosted: 1 } }
   );
 
+  // Fire-and-forget saved search alert notifications
+  const { notifyMatchingSavedSearches } = require('./savedSearch.controller');
+  notifyMatchingSavedSearches(job).catch(() => {});
+
   apiResponse(res, 201, true, 'Job posted successfully', { job });
 });
 
@@ -346,7 +350,7 @@ const claimFlashTask = asyncHandler(async (req, res) => {
       status: 'in-progress',
       hiredCount: 1,
     },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('employerId', 'name avatar');
 
   if (!job) {

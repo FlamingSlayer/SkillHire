@@ -131,7 +131,7 @@ const submitAssessment = asyncHandler(async (req, res) => {
           proficiencyLevel: 'intermediate',
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 

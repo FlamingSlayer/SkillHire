@@ -11,6 +11,8 @@ const {
   getOAuthProviders,
   startOAuth,
   handleOAuthCallback,
+  sendEmailVerificationOtp,
+  confirmEmailVerificationOtp,
 } = require('../controllers/auth.controller');
 const { protect } = require('../middleware/auth.middleware');
 
@@ -24,5 +26,7 @@ router.get('/me', protect, getMe);
 router.post('/refresh', refreshAccessToken);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
+router.post('/email-verification/send', protect, sendEmailVerificationOtp);
+router.post('/email-verification/confirm', protect, confirmEmailVerificationOtp);
 
 module.exports = router;

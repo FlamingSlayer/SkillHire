@@ -179,7 +179,7 @@ const settleTopUpTransaction = async ({ orderId, paymentId, userId = null, sourc
         notes: `Credited via ${source}`,
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!claimed) {
@@ -196,7 +196,7 @@ const settleTopUpTransaction = async ({ orderId, paymentId, userId = null, sourc
   const profile = await EmployerProfile.findOneAndUpdate(
     { userId: claimed.userId },
     { $inc: { walletBalance: claimed.amount } },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
 
   await createNotification(
@@ -318,7 +318,7 @@ const handleRazorpayWebhook = async (rawBody, signatureHeader) => {
         const failedTx = await WalletTransaction.findOneAndUpdate(
           { payoutId, type: 'withdrawal', status: { $in: ['queued', 'completed'] } },
           { $set: { status: 'failed', notes: 'Payout reversed; amount returned to worker wallet' } },
-          { new: true }
+          { returnDocument: 'after' }
         );
         if (failedTx) {
           await WorkerProfile.findOneAndUpdate(
@@ -358,7 +358,7 @@ const requestWorkerWithdrawal = async ({ userId, amount: rawAmount, destination 
   const updatedProfile = await WorkerProfile.findOneAndUpdate(
     { userId, walletBalance: { $gte: amount } },
     { $inc: { walletBalance: -amount } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updatedProfile) {

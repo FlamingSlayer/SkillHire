@@ -22,6 +22,7 @@ const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'));
 const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('@/pages/TermsPage'));
 const PublicWorkerProfilePage = lazy(() => import('@/pages/PublicWorkerProfilePage'));
+const PublicEmployerProfilePage = lazy(() => import('@/pages/PublicEmployerProfilePage'));
 const OAuthCallbackPage = lazy(() => import('@/pages/auth/OAuthCallbackPage'));
 
 // Shared Pages
@@ -67,6 +68,7 @@ const AdminJobsManagementPage = lazy(() => import('@/pages/admin/JobsManagementP
 const AdminAssessmentsPage = lazy(() => import('@/pages/admin/AssessmentsPage'));
 const AdminReportsPage = lazy(() => import('@/pages/admin/ReportsPage'));
 const AdminDisputesPage = lazy(() => import('@/pages/admin/DisputesPage'));
+const AdminAuditLogPage = lazy(() => import('@/pages/admin/AuditLogPage'));
 
 function RouteLoader() {
   return (
@@ -125,6 +127,7 @@ export default function App() {
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/auth/callback" element={<OAuthCallbackPage />} />
       <Route path="/workers/:id" element={<PublicWorkerProfilePage />} />
+      <Route path="/employers/:id" element={<PublicEmployerProfilePage />} />
 
       {/* Worker Routes */}
       <Route
@@ -198,6 +201,7 @@ export default function App() {
         <Route path="assessments" element={<AdminAssessmentsPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="disputes" element={<AdminDisputesPage />} />
+        <Route path="audit-logs" element={<AdminAuditLogPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="leaderboard" element={<LeaderboardPage />} />
       </Route>

@@ -529,6 +529,71 @@ const handleOAuthCallback = asyncHandler(async (req, res) => {
   );
 });
 
+/**
+ * @desc    Send 6-digit email verification OTP
+ * @route   POST /api/auth/email-verification/send
+ * @access  Private
+ */
+const sendEmailVerificationOtp = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id);
+  if (!user) return apiResponse(res, 404, false, 'User not found');
+  if (user.isVerified) {
+    return apiResponse(res, 200, true, 'Email is already verified', { isVerified: true });
+  }
+
+  const otp = String(crypto.randomInt(100000, 999999));
+  const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
+  user.emailVerificationOtp = hashedOtp;
+  user.emailVerificationExpire = new Date(Date.now() + 15 * 60 * 1000);
+  await user.save({ validateBeforeSave: false });
+
+  const { sendEmail, isEmailConfigured } = require('../services/email.service');
+  const smtpReady = isEmailConfigured();
+  if (smtpReady) {
+    await sendEmail({
+      to: user.email,
+      subject: 'SkillHire — Verify your email address',
+      text: `Your SkillHire verification code is ${otp}. It expires in 15 minutes.`,
+      html: `<p>Your SkillHire verification code is:</p><h2 style="letter-spacing:4px">${otp}</h2><p>It expires in 15 minutes.</p>`,
+    });
+  }
+
+  apiResponse(res, 200, true, smtpReady ? 'Verification code sent to your email.' : 'Verification code generated (SMTP not configured — dev preview code included).', {
+    sent: smtpReady,
+    ...(process.env.NODE_ENV !== 'production' && !smtpReady ? { devOtp: otp } : {}),
+  });
+});
+
+/**
+ * @desc    Verify email using 6-digit OTP
+ * @route   POST /api/auth/email-verification/confirm
+ * @access  Private
+ */
+const confirmEmailVerificationOtp = asyncHandler(async (req, res) => {
+  const { otp } = req.body;
+  if (!otp || !/^\d{6}$/.test(String(otp).trim())) {
+    return apiResponse(res, 400, false, 'Please enter a valid 6-digit verification code');
+  }
+
+  const hashedOtp = crypto.createHash('sha256').update(String(otp).trim()).digest('hex');
+  const user = await User.findOne({
+    _id: req.user._id,
+    emailVerificationOtp: hashedOtp,
+    emailVerificationExpire: { $gt: Date.now() },
+  });
+
+  if (!user) {
+    return apiResponse(res, 400, false, 'Invalid or expired verification code');
+  }
+
+  user.isVerified = true;
+  user.emailVerificationOtp = undefined;
+  user.emailVerificationExpire = undefined;
+  await user.save({ validateBeforeSave: false });
+
+  apiResponse(res, 200, true, 'Email verified successfully', { isVerified: true });
+});
+
 module.exports = {
   register,
   login,
@@ -540,5 +605,7 @@ module.exports = {
   getOAuthProviders,
   startOAuth,
   handleOAuthCallback,
+  sendEmailVerificationOtp,
+  confirmEmailVerificationOtp,
 };
 

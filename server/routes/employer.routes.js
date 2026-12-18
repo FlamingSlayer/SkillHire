@@ -7,6 +7,6 @@ const { authorize } = require('../middleware/role.middleware');
 router.get('/profile', protect, authorize('employer'), getMyProfile);
 router.put('/profile', protect, authorize('employer'), updateProfile);
 router.post('/invite', protect, authorize('employer'), inviteWorkerToJob);
-router.get('/:id', protect, getEmployerById);
+router.get('/:id', getEmployerById);
 
 module.exports = router;

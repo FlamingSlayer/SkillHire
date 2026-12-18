@@ -4,7 +4,7 @@ import { skillAPI, assessmentAPI, practicalChallengeAPI } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, CheckCircle, Trash2, ClipboardCheck, Code2, ArrowRight } from 'lucide-react';
+import { Plus, CheckCircle, Trash2, ClipboardCheck, Code2, ArrowRight, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function WorkerSkillsPage() {
@@ -12,6 +12,7 @@ export default function WorkerSkillsPage() {
   const [mySkills, setMySkills] = useState([]);
   const [assessments, setAssessments] = useState([]);
   const [challenges, setChallenges] = useState([]);
+  const [decayAlerts, setDecayAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedSkillId, setSelectedSkillId] = useState('');
   const [proficiency, setProficiency] = useState('beginner');
@@ -22,16 +23,18 @@ export default function WorkerSkillsPage() {
 
   const fetchData = async () => {
     try {
-      const [allRes, myRes, assessRes, challengeRes] = await Promise.all([
+      const [allRes, myRes, assessRes, challengeRes, decayRes] = await Promise.all([
         skillAPI.getAll(),
         skillAPI.getMySkills(),
         assessmentAPI.getAll().catch(() => ({ data: { data: { assessments: [] } } })),
         practicalChallengeAPI.getAll().catch(() => ({ data: { data: { challenges: [] } } })),
+        skillAPI.getDecayAlerts().catch(() => ({ data: { data: { alerts: [] } } })),
       ]);
       setAllSkillsGrouped(allRes.data.data.grouped || {});
       setMySkills(myRes.data.data.skills || []);
       setAssessments(assessRes.data?.data?.assessments || []);
       setChallenges(challengeRes.data?.data?.challenges || []);
+      setDecayAlerts(decayRes.data?.data?.alerts || []);
     } catch (error) {
       toast.error('Failed to load skills');
     } finally {
@@ -85,6 +88,23 @@ export default function WorkerSkillsPage() {
 
   return (
     <div className="space-y-6">
+      {decayAlerts.length > 0 && (
+        <div className="p-4 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 space-y-2">
+          <div className="flex items-center gap-2 font-semibold text-sm text-amber-900 dark:text-amber-200">
+            <AlertTriangle size={16} /> Skill Decay Alerts ({decayAlerts.length})
+          </div>
+          <div className="space-y-1.5">
+            {decayAlerts.map((alert) => (
+              <div key={alert.workerSkillId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900/90 dark:text-amber-200/90">
+                <span>{alert.message}</span>
+                <Link to="/worker/assessments" className="font-semibold underline shrink-0">
+                  Re-verify
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold">Skill Management</h1>

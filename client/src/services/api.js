@@ -81,6 +81,8 @@ export const authAPI = {
   resetPassword: (data) => api.post('/auth/reset-password', data),
   getPlatformStats: () => api.get('/auth/platform-stats'),
   getOAuthProviders: () => api.get('/auth/oauth/providers'),
+  sendEmailVerificationOtp: () => api.post('/auth/email-verification/send'),
+  confirmEmailVerificationOtp: (otp) => api.post('/auth/email-verification/confirm', { otp }),
 };
 
 // ==================== WORKERS ====================
@@ -113,6 +115,7 @@ export const skillAPI = {
   updateWorkerSkill: (id, data) => api.put(`/skills/worker/${id}`, data),
   removeWorkerSkill: (id) => api.delete(`/skills/worker/${id}`),
   getMySkills: () => api.get('/skills/my-skills'),
+  getDecayAlerts: () => api.get('/skills/decay-alerts'),
 };
 
 // ==================== ASSESSMENTS ====================
@@ -179,6 +182,8 @@ export const adminAPI = {
   getReports: (params) => api.get('/admin/reports', { params }),
   handleReport: (id, data) => api.put(`/admin/reports/${id}`, data),
   deleteFeedback: (id) => api.delete(`/admin/feedback/${id}`),
+  getAuditLogs: (params) => api.get('/admin/audit-logs', { params }),
+  getSystemStatus: () => api.get('/admin/system-status'),
 };
 
 // ==================== CHAT ====================
@@ -225,6 +230,7 @@ export const disputeAPI = {
   raise: (data) => api.post('/disputes', data),
   getMyDisputes: () => api.get('/disputes/my-disputes'),
   getAll: (params) => api.get('/disputes/all', { params }),
+  getEvidence: (id) => api.get(`/disputes/${id}/evidence`),
   resolve: (id, data) => api.put(`/disputes/${id}/resolve`, data),
 };
 
@@ -269,6 +275,24 @@ export const escrowAPI = {
   releaseMilestone: (jobId, milestoneIndex) =>
     api.post(`/escrow/release/${jobId}/milestone/${milestoneIndex}`),
   getByJob: (jobId) => api.get(`/escrow/job/${jobId}`),
+};
+
+// File Uploads (Chat attachments & deliverables)
+export const uploadAPI = {
+  uploadFile: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post('/uploads', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+};
+
+// Saved Search Alerts
+export const savedSearchAPI = {
+  list: () => api.get('/saved-searches'),
+  create: (data) => api.post('/saved-searches', data),
+  remove: (id) => api.delete(`/saved-searches/${id}`),
 };
 
 export default api;

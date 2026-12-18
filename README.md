@@ -15,29 +15,34 @@
 
 - Discover jobs and apply based on skills, work type, and budget
 - Build a profile, manage skills, and showcase portfolio projects
-- Verify skills with assessments and practical coding challenges
-- Track applications, active work, submissions, and completed jobs
-- View recommendations, skill-gap insights, analytics, and leaderboard rankings
-- Communicate with employers and manage notifications, bookmarks, and disputes
+- Verify skills with assessments (with difficulty/question breakdown) and multi-language practical coding challenges (`javascript`, `python`, `java`, `cpp` starter templates)
+- Save custom job search alerts with automatic match notifications and receive skill-decay re-verification reminders
+- Share public worker profiles (`/workers/:id`) and browse verified company profiles (`/employers/:id`)
+- Track applications, active work, submissions, completed jobs, and printable milestone escrow invoices
+- Communicate in real time with typing indicators, read receipts, unread badges, and file attachment uploads
+- View recommendations, skill-gap insights, analytics, leaderboard rankings, notifications, bookmarks, and disputes
 
 ### 🏢 For Employers
 
 - Create and manage job listings and short-turnaround flash tasks
-- Review applicants and discover recommended workers
-- Manage active projects, work submissions, and feedback
-- View hiring analytics, communicate with workers, and track escrow workflows
+- Review applicants, discover recommended workers via job matcher, and send direct invitations
+- Configure optional 2–3 stage milestone escrow splits, release milestones individually, and export printable invoices
+- Manage active projects, work submissions, feedback, and public company profiles (`/employers/:id`)
+- View hiring analytics, communicate with workers with file attachments, and track escrow workflows
 
 ### 🛡️ For Administrators
 
 - Monitor platform activity and manage users and job listings
-- Review reports, disputes, assessments, and platform skills
+- Review reports, disputes (with chronological evidence timeline), assessments, and platform skills
+- Monitor the admin action audit log and live integration readiness checklist (`/admin/audit-logs`)
 - Access platform analytics and moderation tools
 
 ### 🌐 Platform
 
 - Role-based worker, employer, and administrator dashboards
-- JWT-based API authentication with access-token refresh
-- Real-time chat and notifications using Socket.IO
+- JWT authentication with refresh tokens, optional Google/GitHub OAuth 2.0, and 6-digit email OTP verification
+- Real-time chat (typing indicators, read receipts, attachments, unread badges) and notifications using Socket.IO
+- Per-route rate limiting, secure file upload handling, and GitHub Actions CI (`.github/workflows/ci.yml`)
 - Responsive interface with light/dark themes and accessible UI components
 
 ---

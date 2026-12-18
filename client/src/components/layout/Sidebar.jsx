@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { chatAPI } from '@/services/api';
 import {
   LayoutDashboard, User, Briefcase, FileText, Star, Shield,
   Users, Settings, BarChart3, Award, ClipboardList, Plus,
   CheckCircle, Clock, MessageSquare, BookOpen, Flag, Layers,
   FolderOpen, Bookmark, Target, Trophy, AlertTriangle, Code2, Wallet,
-  Building2, History, Bell
+  Building2, History, Bell, ScrollText
 } from 'lucide-react';
 
 const workerLinks = [
@@ -54,12 +56,26 @@ const adminLinks = [
   { to: '/admin/assessments', label: 'Assessments', icon: ClipboardList },
   { to: '/admin/reports', label: 'Reports', icon: Flag },
   { to: '/admin/disputes', label: 'Disputes', icon: AlertTriangle },
+  { to: '/admin/audit-logs', label: 'Audit Log', icon: ScrollText },
   { to: '/admin/notifications', label: 'Notifications', icon: Bell },
   { to: '/admin/leaderboard', label: 'Leaderboard', icon: Trophy },
 ];
 
 export default function Sidebar({ open, onClose }) {
   const { user } = useAuth();
+  const [unreadMessages, setUnreadMessages] = useState(0);
+
+  useEffect(() => {
+    if (!user?._id || user.role === 'admin') return;
+    const syncUnread = () => {
+      chatAPI.getUnreadCount()
+        .then((res) => setUnreadMessages(res.data?.data?.count || 0))
+        .catch(() => {});
+    };
+    syncUnread();
+    window.addEventListener('skillhire:sync-counts', syncUnread);
+    return () => window.removeEventListener('skillhire:sync-counts', syncUnread);
+  }, [user?._id, user?.role]);
 
   const links = user?.role === 'worker' ? workerLinks
     : user?.role === 'employer' ? employerLinks
@@ -93,7 +109,12 @@ export default function Sidebar({ open, onClose }) {
               }
             >
               <link.icon size={16} />
-              <span>{link.label}</span>
+              <span className="flex-1">{link.label}</span>
+              {link.label === 'Messages' && unreadMessages > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-primary text-primary-foreground leading-none">
+                  {unreadMessages > 99 ? '99+' : unreadMessages}
+                </span>
+              )}
             </NavLink>
           ))}
         </div>

@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
-import { MessageSquare, Send, ArrowLeft, Search, Circle } from 'lucide-react';
-import { chatAPI } from '@/services/api';
+import { MessageSquare, Send, ArrowLeft, Search, Circle, Paperclip, FileText, X, Check, CheckCheck } from 'lucide-react';
+import { chatAPI, uploadAPI } from '@/services/api';
 import toast from 'react-hot-toast';
 import { getSocket } from '@/lib/socket';
 
@@ -23,9 +23,12 @@ export default function ChatPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [onlineUserIds, setOnlineUserIds] = useState(new Set());
   const [typingConvId, setTypingConvId] = useState(null);
+  const [pendingAttachments, setPendingAttachments] = useState([]);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const activeConvRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     activeConvRef.current = activeConv;
@@ -67,10 +70,19 @@ export default function ChatPage() {
       );
     };
 
+    const handleMessagesRead = ({ conversationId }) => {
+      if (activeConvRef.current?._id === conversationId) {
+        setMessages((prev) =>
+          prev.map((m) => (m.senderId?._id === user._id || m.senderId === user._id ? { ...m, isRead: true } : m))
+        );
+      }
+    };
+
     socket.on('online-users', handleOnlineUsers);
     socket.on('receive-message', handleReceiveMessage);
     socket.on('user-typing', handleUserTyping);
     socket.on('user-stop-typing', handleUserStopTyping);
+    socket.on('messages-read', handleMessagesRead);
 
     const interval = setInterval(fetchConversations, 15000);
     return () => {
@@ -80,6 +92,7 @@ export default function ChatPage() {
       socket.off('receive-message', handleReceiveMessage);
       socket.off('user-typing', handleUserTyping);
       socket.off('user-stop-typing', handleUserStopTyping);
+      socket.off('messages-read', handleMessagesRead);
     };
   }, [user?._id]);
 
@@ -159,8 +172,26 @@ export default function ChatPage() {
     }, 1500);
   };
 
+  const handleFileSelect = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingFile(true);
+    try {
+      const res = await uploadAPI.uploadFile(file);
+      const uploaded = res.data?.data?.file;
+      if (uploaded) {
+        setPendingAttachments((prev) => [...prev, uploaded]);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'File upload failed');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
   const handleSend = async () => {
-    if (!newMessage.trim() || !activeConv || sendingMessage) return;
+    if ((!newMessage.trim() && pendingAttachments.length === 0) || !activeConv || sendingMessage) return;
 
     const otherUser = activeConv.participants.find((p) => p._id !== user._id);
     if (!otherUser) return;
@@ -170,9 +201,11 @@ export default function ChatPage() {
       const res = await chatAPI.sendMessage({
         receiverId: otherUser._id,
         content: newMessage.trim(),
+        attachments: pendingAttachments,
       });
       setMessages((prev) => [...prev, res.data.data.message]);
       setNewMessage('');
+      setPendingAttachments([]);
       if (activeConv.isDraft) {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.delete('with');
@@ -350,10 +383,38 @@ export default function ChatPage() {
                           ? 'bg-primary text-primary-foreground rounded-br-md'
                           : 'bg-card border border-border rounded-bl-md'
                       }`}>
-                        <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
-                        <p className={`text-[10px] mt-1 ${isOwn ? 'text-primary-foreground/60' : 'text-muted-foreground'}`}>
-                          {formatTime(msg.createdAt)}
-                          {isOwn && msg.isRead && ' · Read'}
+                        {msg.content && (
+                          <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+                        )}
+                        {Array.isArray(msg.attachments) && msg.attachments.length > 0 && (
+                          <div className="mt-2 space-y-1.5">
+                            {msg.attachments.map((att, idx) => (
+                              att.isImage ? (
+                                <a key={idx} href={att.url} target="_blank" rel="noopener noreferrer" className="block">
+                                  <img
+                                    src={att.url}
+                                    alt={att.originalName || 'image'}
+                                    className="max-h-48 rounded-md object-cover border border-black/10"
+                                  />
+                                </a>
+                              ) : (
+                                <a
+                                  key={idx}
+                                  href={att.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`flex items-center gap-1.5 text-xs underline ${isOwn ? 'text-primary-foreground' : 'text-primary'}`}
+                                >
+                                  <FileText size={13} />
+                                  <span className="truncate max-w-[180px]">{att.originalName || 'Attachment'}</span>
+                                </a>
+                              )
+                            ))}
+                          </div>
+                        )}
+                        <p className={`text-[10px] mt-1 flex items-center gap-1 ${isOwn ? 'text-primary-foreground/75 justify-end' : 'text-muted-foreground'}`}>
+                          <span>{formatTime(msg.createdAt)}</span>
+                          {isOwn && (msg.isRead ? <CheckCheck size={12} /> : <Check size={12} />)}
                         </p>
                       </div>
                     </div>
@@ -363,17 +424,58 @@ export default function ChatPage() {
               </div>
 
               {/* Message Input */}
-              <div className="p-3 border-t border-border bg-card/50">
+              <div className="p-3 border-t border-border bg-card/50 space-y-2">
+                {pendingAttachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {pendingAttachments.map((att, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary border border-border text-xs"
+                      >
+                        <FileText size={12} />
+                        <span className="max-w-[140px] truncate">{att.originalName}</span>
+                        <button
+                          type="button"
+                          onClick={() => setPendingAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="flex gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.zip,.txt,.md,.json,.csv"
+                    className="hidden"
+                    onChange={handleFileSelect}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingFile}
+                    title="Attach file (max 10 MB)"
+                  >
+                    <Paperclip size={16} />
+                  </Button>
                   <Input
-                    placeholder="Type a message..."
+                    placeholder={uploadingFile ? 'Uploading file...' : 'Type a message...'}
                     value={newMessage}
                     onChange={(e) => handleTyping(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
                     className="flex-1"
                     autoFocus
                   />
-                  <Button onClick={handleSend} disabled={!newMessage.trim() || sendingMessage} size="icon">
+                  <Button
+                    onClick={handleSend}
+                    disabled={(!newMessage.trim() && pendingAttachments.length === 0) || sendingMessage || uploadingFile}
+                    size="icon"
+                  >
                     <Send size={18} />
                   </Button>
                 </div>

@@ -19,10 +19,19 @@ const messageSchema = new mongoose.Schema(
     },
     content: {
       type: String,
-      required: [true, 'Message content is required'],
+      default: '',
       maxlength: [2000, 'Message cannot exceed 2000 characters'],
       trim: true,
     },
+    attachments: [
+      {
+        url: { type: String, required: true },
+        originalName: { type: String, default: 'attachment' },
+        mimeType: { type: String, default: 'application/octet-stream' },
+        size: { type: Number, default: 0 },
+        isImage: { type: Boolean, default: false },
+      },
+    ],
     jobId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Job',

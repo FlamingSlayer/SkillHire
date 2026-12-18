@@ -20,6 +20,28 @@ export default function AdminDisputesPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [resolving, setResolving] = useState(null);
   const [resolution, setResolution] = useState({ status: 'resolved', resolution: '', adminNotes: '' });
+  const [evidenceOpenId, setEvidenceOpenId] = useState(null);
+  const [evidenceData, setEvidenceData] = useState(null);
+  const [loadingEvidence, setLoadingEvidence] = useState(false);
+
+  const toggleEvidence = async (id) => {
+    if (evidenceOpenId === id) {
+      setEvidenceOpenId(null);
+      setEvidenceData(null);
+      return;
+    }
+    setEvidenceOpenId(id);
+    setLoadingEvidence(true);
+    try {
+      const res = await disputeAPI.getEvidence(id);
+      setEvidenceData(res.data?.data || null);
+    } catch {
+      toast.error('Failed to load dispute evidence');
+      setEvidenceData(null);
+    } finally {
+      setLoadingEvidence(false);
+    }
+  };
 
   useEffect(() => { fetchDisputes(); }, [statusFilter]);
 
@@ -98,6 +120,14 @@ export default function AdminDisputesPage() {
                     <Badge variant="outline" className="text-xs capitalize">{d.reason?.replace(/-/g, ' ')}</Badge>
                   </div>
                   <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => toggleEvidence(d._id)}
+                      className="text-xs"
+                    >
+                      <Eye size={13} className="mr-1" /> Evidence
+                    </Button>
                     {d.status === 'open' || d.status === 'investigating' ? (
                       <Button
                         size="sm"
@@ -162,6 +192,61 @@ export default function AdminDisputesPage() {
                         placeholder="Describe the resolution and rationale..." />
                     </div>
                     <Button size="sm" onClick={() => handleResolve(d._id)}>Submit</Button>
+                  </div>
+                )}
+
+                {evidenceOpenId === d._id && (
+                  <div className="mt-4 pt-4 border-t border-border space-y-3 text-xs">
+                    <h4 className="font-semibold text-sm">Evidence Timeline</h4>
+                    {loadingEvidence ? (
+                      <p className="text-muted-foreground">Loading timeline...</p>
+                    ) : !evidenceData ? (
+                      <p className="text-muted-foreground">Unable to load evidence.</p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <p className="font-semibold text-muted-foreground uppercase tracking-wider">
+                            Submissions ({evidenceData.submissions?.length || 0})
+                          </p>
+                          {(evidenceData.submissions || []).length === 0 ? (
+                            <p className="text-muted-foreground">No work submissions recorded.</p>
+                          ) : (
+                            evidenceData.submissions.map((sub) => (
+                              <div key={sub._id} className="p-2.5 rounded border border-border bg-secondary/30">
+                                <p className="font-medium">{sub.workerId?.name || 'Worker'} · {sub.status}</p>
+                                <p className="text-muted-foreground mt-0.5 line-clamp-3">{sub.description}</p>
+                              </div>
+                            ))
+                          )}
+                          <p className="font-semibold text-muted-foreground uppercase tracking-wider pt-2">
+                            Escrow Records ({evidenceData.escrows?.length || 0})
+                          </p>
+                          {(evidenceData.escrows || []).map((esc) => (
+                            <div key={esc._id} className="p-2 rounded border border-border flex justify-between">
+                              <span>{esc.milestoneTitle || 'Project Escrow'}</span>
+                              <span className="font-semibold">₹{Number(esc.amount || 0).toLocaleString()} · {esc.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="space-y-2">
+                          <p className="font-semibold text-muted-foreground uppercase tracking-wider">
+                            Chat Transcript ({evidenceData.messages?.length || 0})
+                          </p>
+                          <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+                            {(evidenceData.messages || []).length === 0 ? (
+                              <p className="text-muted-foreground">No chat messages between parties.</p>
+                            ) : (
+                              evidenceData.messages.map((m) => (
+                                <div key={m._id} className="p-2 rounded border border-border bg-card">
+                                  <span className="font-semibold">{m.senderId?.name || 'User'}:</span>{' '}
+                                  <span>{m.content || '(attachment)'}</span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getStats, getUsers, suspendUser, activateUser, getReports, handleReport, deleteFeedback, getAllJobs, deleteJob } = require('../controllers/admin.controller');
+const { getStats, getUsers, suspendUser, activateUser, getReports, handleReport, deleteFeedback, getAllJobs, deleteJob, getAuditLogs, getSystemStatus } = require('../controllers/admin.controller');
 const { protect } = require('../middleware/auth.middleware');
 const { authorize } = require('../middleware/role.middleware');
 
@@ -15,5 +15,7 @@ router.delete('/jobs/:id', deleteJob);
 router.get('/reports', getReports);
 router.put('/reports/:id', handleReport);
 router.delete('/feedback/:id', deleteFeedback);
+router.get('/audit-logs', getAuditLogs);
+router.get('/system-status', getSystemStatus);
 
 module.exports = router;

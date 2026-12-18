@@ -71,15 +71,31 @@ const suspendUser = asyncHandler(async (req, res) => {
   if (req.params.id === req.user._id.toString()) {
     return apiResponse(res, 400, false, 'You cannot suspend your own administrator account');
   }
-  const user = await User.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
+  const user = await User.findByIdAndUpdate(req.params.id, { isActive: false }, { returnDocument: 'after' });
   if (!user) return apiResponse(res, 404, false, 'User not found');
+  const { logAdminAction } = require('../services/audit.service');
+  await logAdminAction({
+    adminId: req.user._id,
+    action: 'user.suspend',
+    targetType: 'user',
+    targetId: user._id,
+    details: `Suspended user ${user.email}`,
+  });
   apiResponse(res, 200, true, 'User suspended', { user });
 });
 
 // Activate user
 const activateUser = asyncHandler(async (req, res) => {
-  const user = await User.findByIdAndUpdate(req.params.id, { isActive: true }, { new: true });
+  const user = await User.findByIdAndUpdate(req.params.id, { isActive: true }, { returnDocument: 'after' });
   if (!user) return apiResponse(res, 404, false, 'User not found');
+  const { logAdminAction } = require('../services/audit.service');
+  await logAdminAction({
+    adminId: req.user._id,
+    action: 'user.activate',
+    targetType: 'user',
+    targetId: user._id,
+    details: `Activated user ${user.email}`,
+  });
   apiResponse(res, 200, true, 'User activated', { user });
 });
 
@@ -115,9 +131,17 @@ const handleReport = asyncHandler(async (req, res) => {
   const report = await Report.findByIdAndUpdate(
     req.params.id,
     { status, adminNotes: typeof adminNotes === 'string' ? adminNotes : '', resolvedBy: req.user._id, resolvedAt: new Date() },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!report) return apiResponse(res, 404, false, 'Report not found');
+  const { logAdminAction } = require('../services/audit.service');
+  await logAdminAction({
+    adminId: req.user._id,
+    action: 'report.update',
+    targetType: 'report',
+    targetId: report._id,
+    details: `Updated report status to ${status}`,
+  });
   apiResponse(res, 200, true, 'Report updated', { report });
 });
 
@@ -131,6 +155,15 @@ const deleteFeedback = asyncHandler(async (req, res) => {
   } else if (feedback.type === 'worker-to-employer') {
     await updateEmployerReputation(feedback.toUserId);
   }
+
+  const { logAdminAction } = require('../services/audit.service');
+  await logAdminAction({
+    adminId: req.user._id,
+    action: 'feedback.delete',
+    targetType: 'feedback',
+    targetId: req.params.id,
+    details: `Removed feedback (${feedback.type})`,
+  });
 
   apiResponse(res, 200, true, 'Feedback removed');
 });
@@ -151,6 +184,15 @@ const deleteJob = asyncHandler(async (req, res) => {
   } catch (escrowErr) {
     console.warn('Admin job cancel escrow refund note:', escrowErr.message);
   }
+
+  const { logAdminAction } = require('../services/audit.service');
+  await logAdminAction({
+    adminId: req.user._id,
+    action: 'job.cancel',
+    targetType: 'job',
+    targetId: job._id,
+    details: `Cancelled job "${job.title}"`,
+  });
 
   apiResponse(res, 200, true, 'Job cancelled by admin', { job });
 });
@@ -181,7 +223,45 @@ const getAllJobs = asyncHandler(async (req, res) => {
   });
 });
 
+// Admin audit log
+const getAuditLogs = asyncHandler(async (req, res) => {
+  const AdminAuditLog = require('../models/AdminAuditLog');
+  const { page, limit } = req.query;
+  const { skip, limit: lim } = paginate(page, limit || 30);
+  const [logs, total] = await Promise.all([
+    AdminAuditLog.find()
+      .populate('adminId', 'name email')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(lim),
+    AdminAuditLog.countDocuments(),
+  ]);
+  apiResponse(res, 200, true, 'Audit logs retrieved', {
+    logs,
+    pagination: { page: parseInt(page) || 1, limit: lim, total, pages: Math.ceil(total / lim) },
+  });
+});
+
+// Admin provider readiness checklist (booleans only, never leaks secrets)
+const getSystemStatus = asyncHandler(async (req, res) => {
+  const { isEmailConfigured } = require('../services/email.service');
+  apiResponse(res, 200, true, 'System status retrieved', {
+    environment: process.env.NODE_ENV || 'development',
+    providers: {
+      mongodbUri: Boolean(process.env.MONGODB_URI),
+      smtp: isEmailConfigured(),
+      razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+      razorpayWebhook: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
+      judge0: Boolean(process.env.JUDGE0_API_KEY && process.env.JUDGE0_API_URL),
+      googleOAuth: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+      githubOAuth: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
+      uploads: true,
+    },
+  });
+});
+
 module.exports = {
   getStats, getUsers, suspendUser, activateUser,
   getReports, handleReport, deleteFeedback, getAllJobs, deleteJob,
+  getAuditLogs, getSystemStatus,
 };

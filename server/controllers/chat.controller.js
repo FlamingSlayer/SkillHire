@@ -45,7 +45,7 @@ const getMessages = asyncHandler(async (req, res) => {
   const total = await Message.countDocuments({ conversationId });
 
   // Mark messages as read
-  await Message.updateMany(
+  const readResult = await Message.updateMany(
     { conversationId, receiverId: req.user._id, isRead: false },
     { isRead: true, readAt: new Date() }
   );
@@ -57,6 +57,18 @@ const getMessages = asyncHandler(async (req, res) => {
   conversation.unreadCounts.set(req.user._id.toString(), 0);
   await conversation.save();
 
+  if (readResult.modifiedCount > 0) {
+    const io = req.app.get('io');
+    const otherId = conversation.participants.find((id) => id.toString() !== req.user._id.toString());
+    if (io && otherId) {
+      io.to(`user:${otherId.toString()}`).emit('messages-read', {
+        conversationId,
+        readerId: req.user._id.toString(),
+        readAt: new Date().toISOString(),
+      });
+    }
+  }
+
   apiResponse(res, 200, true, 'Messages retrieved', {
     messages: messages.reverse(),
     pagination: { page: parseInt(page) || 1, limit: lim, total, pages: Math.ceil(total / lim) },
@@ -65,15 +77,30 @@ const getMessages = asyncHandler(async (req, res) => {
 
 // Send a message
 const sendMessage = asyncHandler(async (req, res) => {
-  const { receiverId, content, jobId } = req.body;
+  const { receiverId, content = '', jobId, attachments = [] } = req.body;
+  const safeAttachments = Array.isArray(attachments)
+    ? attachments
+        .filter((a) => a && typeof a.url === 'string' && (a.url.startsWith('/api/uploads/') || /^https?:\/\//i.test(a.url)))
+        .slice(0, 5)
+        .map((a) => ({
+          url: a.url,
+          originalName: String(a.originalName || 'attachment').slice(0, 120),
+          mimeType: String(a.mimeType || 'application/octet-stream').slice(0, 80),
+          size: Number(a.size) || 0,
+          isImage: Boolean(a.isImage),
+        }))
+    : [];
 
-  if (!receiverId || typeof content !== 'string' || !content.trim()) {
-    return apiResponse(res, 400, false, 'Receiver and non-empty message content are required');
+  if (!receiverId || (typeof content !== 'string') || (!content.trim() && safeAttachments.length === 0)) {
+    return apiResponse(res, 400, false, 'Receiver and either message content or an attachment are required');
   }
   if (content.length > 5000) {
     return apiResponse(res, 400, false, 'Message content cannot exceed 5000 characters');
   }
   const cleanContent = content.trim();
+  const previewText = cleanContent
+    ? cleanContent.substring(0, 100)
+    : `Attachment: ${safeAttachments[0].originalName}`;
 
   if (receiverId === req.user._id.toString()) {
     return apiResponse(res, 400, false, 'Cannot send message to yourself');
@@ -93,12 +120,12 @@ const sendMessage = asyncHandler(async (req, res) => {
   if (!conversation) {
     conversation = await Conversation.create({
       participants: [req.user._id, receiverId],
-      lastMessage: cleanContent.substring(0, 100),
+      lastMessage: previewText,
       lastMessageAt: new Date(),
       unreadCounts: new Map([[receiverId, 1]]),
     });
   } else {
-    conversation.lastMessage = cleanContent.substring(0, 100);
+    conversation.lastMessage = previewText;
     conversation.lastMessageAt = new Date();
     if (!conversation.unreadCounts) {
       conversation.unreadCounts = new Map();
@@ -113,6 +140,7 @@ const sendMessage = asyncHandler(async (req, res) => {
     senderId: req.user._id,
     receiverId,
     content: cleanContent,
+    attachments: safeAttachments,
     jobId: jobId || null,
   });
 
@@ -144,7 +172,7 @@ const markAsRead = asyncHandler(async (req, res) => {
     return apiResponse(res, 404, false, 'Conversation not found');
   }
 
-  await Message.updateMany(
+  const readResult = await Message.updateMany(
     { conversationId, receiverId: req.user._id, isRead: false },
     { isRead: true, readAt: new Date() }
   );
@@ -154,6 +182,18 @@ const markAsRead = asyncHandler(async (req, res) => {
   }
   conversation.unreadCounts.set(req.user._id.toString(), 0);
   await conversation.save();
+
+  if (readResult.modifiedCount > 0) {
+    const io = req.app.get('io');
+    const otherId = conversation.participants.find((id) => id.toString() !== req.user._id.toString());
+    if (io && otherId) {
+      io.to(`user:${otherId.toString()}`).emit('messages-read', {
+        conversationId,
+        readerId: req.user._id.toString(),
+        readAt: new Date().toISOString(),
+      });
+    }
+  }
 
   apiResponse(res, 200, true, 'Messages marked as read');
 });

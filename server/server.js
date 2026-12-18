@@ -149,6 +149,19 @@ app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/auth/reset-password', authLimiter);
+app.use('/api/auth/email-verification', authLimiter);
+
+const sensitiveActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isProd ? 30 : 150,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many requests for this action. Please slow down.' },
+});
+app.use('/api/employers/invite', sensitiveActionLimiter);
+app.use('/api/escrow/withdraw', sensitiveActionLimiter);
+app.use('/api/uploads', sensitiveActionLimiter);
+app.use('/api/practical-challenges/:id/execute', sensitiveActionLimiter);
 
 // Payment gateway raw webhook (must precede express.json() for HMAC verification)
 const { handlePaymentWebhook } = require('./controllers/escrow.controller');
@@ -186,6 +199,8 @@ app.use('/api/disputes', require('./routes/dispute.routes'));
 app.use('/api/leaderboard', require('./routes/leaderboard.routes'));
 app.use('/api/escrow', require('./routes/escrow.routes'));
 app.use('/api/practical-challenges', require('./routes/practicalChallenge.routes'));
+app.use('/api/uploads', require('./routes/upload.routes'));
+app.use('/api/saved-searches', require('./routes/savedSearch.routes'));
 
 // Health check
 app.get('/api/health', (req, res) => {

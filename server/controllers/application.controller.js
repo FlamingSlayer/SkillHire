@@ -113,7 +113,7 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
         $expr: { $lt: [{ $ifNull: ['$hiredCount', 0] }, { $ifNull: ['$workersNeeded', 1] }] },
       },
       { $inc: { hiredCount: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!job) {
       return apiResponse(res, 400, false, 'This job is closed or required number of workers already hired');

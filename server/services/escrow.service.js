@@ -25,7 +25,7 @@ const holdEscrow = async (jobId, employerId, workerId, rawAmount) => {
       const updatedEmployer = await EmployerProfile.findOneAndUpdate(
         { userId: employerId, walletBalance: { $gte: amount } },
         { $inc: { walletBalance: -amount, escrowHeld: amount } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!updatedEmployer) {
         const err = new Error(
@@ -158,7 +158,7 @@ const releaseMilestoneEscrow = async (jobId, workerId, milestoneIndex) => {
   const escrow = await Escrow.findOneAndUpdate(
     query,
     { $set: { status: 'released', releasedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!escrow) return null;
 
@@ -200,7 +200,7 @@ const releaseEscrow = async (jobId, workerId = null, { includeDisputed = false }
       const escrow = await Escrow.findOneAndUpdate(
         query,
         { $set: { status: 'released', releasedAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!escrow) break;
       await settleSingleEscrowRecord(escrow);
@@ -248,7 +248,7 @@ const refundEscrow = async (jobId, reason = 'Job cancelled or dispute resolved i
       const escrow = await Escrow.findOneAndUpdate(
         query,
         { $set: { status: 'refunded', notes: reason } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!escrow) break;
       refundedEscrows.push(escrow);

@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { jobAPI, applicationAPI } from '@/services/api';
+import { jobAPI, applicationAPI, feedbackAPI } from '@/services/api';
 import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Briefcase, Clock, ShieldCheck, CheckCircle2, MessageSquare,
-  Sparkles, ExternalLink, Video, AlertCircle, Users
+  Sparkles, ExternalLink, Video, AlertCircle, Users, Star
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -16,6 +16,17 @@ export default function EmployerActiveProjectsPage() {
   const [activeJobs, setActiveJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedJobSubmissions, setSelectedJobSubmissions] = useState({});
+  const [jobFeedbackMap, setJobFeedbackMap] = useState({});
+  const [activeFeedbackKey, setActiveFeedbackKey] = useState(null);
+  const [feedbackForm, setFeedbackForm] = useState({
+    overallRating: 5,
+    technicalSkill: 5,
+    qualityOfWork: 5,
+    communication: 5,
+    timeliness: 5,
+    writtenFeedback: '',
+  });
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   useEffect(() => {
     fetchActiveProjects();
@@ -26,21 +37,32 @@ export default function EmployerActiveProjectsPage() {
     try {
       const res = await jobAPI.getMyJobs();
       const allJobs = res.data.data.jobs || [];
-      const inProgress = allJobs.filter((j) => j.status === 'in-progress' || j.status === 'open');
-      setActiveJobs(inProgress);
+      const projects = allJobs.filter((j) => ['open', 'in-progress', 'completed'].includes(j.status));
+      setActiveJobs(projects);
 
-      // Load deliverables for in-progress jobs
-      for (const job of inProgress) {
-        try {
-          const subRes = await applicationAPI.getJobSubmissions(job._id);
-          setSelectedJobSubmissions((prev) => ({
-            ...prev,
-            [job._id]: subRes.data.data.submissions || [],
-          }));
-        } catch {
-          // ignore
-        }
-      }
+      // Load deliverables and dual-blind feedback state for projects
+      const subEntries = {};
+      const fbEntries = {};
+      await Promise.all(
+        projects.map(async (job) => {
+          try {
+            const subRes = await applicationAPI.getJobSubmissions(job._id);
+            subEntries[job._id] = subRes.data.data.submissions || [];
+          } catch {
+            subEntries[job._id] = [];
+          }
+          if (job.status === 'completed' || (subEntries[job._id] || []).some((s) => s.status === 'approved')) {
+            try {
+              const fbRes = await feedbackAPI.getJobFeedback(job._id);
+              fbEntries[job._id] = fbRes.data.data.feedbacks || [];
+            } catch {
+              fbEntries[job._id] = [];
+            }
+          }
+        })
+      );
+      setSelectedJobSubmissions(subEntries);
+      setJobFeedbackMap(fbEntries);
     } catch {
       toast.error('Failed to load active projects');
     } finally {
@@ -48,7 +70,7 @@ export default function EmployerActiveProjectsPage() {
     }
   };
 
-  const handleReviewSubmission = async (submissionId, status, jobId) => {
+  const handleReviewSubmission = async (submissionId, status) => {
     try {
       await applicationAPI.reviewSubmission(submissionId, { status });
       if (status === 'approved') {
@@ -57,8 +79,36 @@ export default function EmployerActiveProjectsPage() {
         toast.success('Revision requested from worker.');
       }
       fetchActiveProjects();
-    } catch {
-      toast.error('Could not review submission');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not review submission');
+    }
+  };
+
+  const handleSubmitWorkerFeedback = async (jobId, workerId) => {
+    if (!jobId || !workerId) return;
+    setSubmittingFeedback(true);
+    try {
+      await feedbackAPI.submit({
+        jobId,
+        toUserId: workerId,
+        type: 'employer-to-worker',
+        ...feedbackForm,
+      });
+      toast.success('Feedback submitted! Dual-blind review saved.');
+      setActiveFeedbackKey(null);
+      setFeedbackForm({
+        overallRating: 5,
+        technicalSkill: 5,
+        qualityOfWork: 5,
+        communication: 5,
+        timeliness: 5,
+        writtenFeedback: '',
+      });
+      fetchActiveProjects();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to submit feedback');
+    } finally {
+      setSubmittingFeedback(false);
     }
   };
 
@@ -130,7 +180,16 @@ export default function EmployerActiveProjectsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => navigate('/employer/chat')}
+                        onClick={() => {
+                          const targetWorker = subs[0]?.workerId;
+                          if (targetWorker?._id) {
+                            navigate(
+                              `/employer/chat?with=${targetWorker._id}&name=${encodeURIComponent(targetWorker.name || 'Worker')}&role=worker`
+                            );
+                          } else {
+                            navigate('/employer/chat');
+                          }
+                        }}
                         className="text-xs gap-1.5"
                       >
                         <MessageSquare size={13} /> Chat Room
@@ -254,6 +313,99 @@ export default function EmployerActiveProjectsPage() {
                                 </Button>
                               </div>
                             )}
+
+                            {/* Dual-Blind Employer-to-Worker Review */}
+                            {sub.status === 'approved' && sub.workerId?._id && (() => {
+                              const jobFeedbacks = jobFeedbackMap[job._id] || [];
+                              const myGiven = jobFeedbacks.find((fb) => fb.type === 'employer-to-worker');
+                              const workerReview = jobFeedbacks.find((fb) => fb.type === 'worker-to-employer' && fb.isRevealed);
+                              const feedbackKey = `${job._id}_${sub.workerId._id}`;
+                              const isFormOpen = activeFeedbackKey === feedbackKey;
+
+                              return (
+                                <div className="pt-3 border-t border-border/40 space-y-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    {!myGiven ? (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-7 text-xs gap-1"
+                                        onClick={() => setActiveFeedbackKey(isFormOpen ? null : feedbackKey)}
+                                      >
+                                        <Star size={12} className="text-amber-400" />
+                                        {isFormOpen ? 'Cancel Review' : 'Rate Worker'}
+                                      </Button>
+                                    ) : (
+                                      <Badge variant="outline" className="text-[11px] font-mono">
+                                        You rated: {myGiven.overallRating}/5 {myGiven.isRevealed ? '(Revealed)' : '(Blind Locked)'}
+                                      </Badge>
+                                    )}
+                                  </div>
+
+                                  {workerReview && (
+                                    <div className="p-2.5 rounded-lg bg-secondary/40 border border-border/60 text-xs space-y-1">
+                                      <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                        <Star size={12} className="text-amber-400 fill-amber-400" />
+                                        Worker Review: {workerReview.overallRating}/5
+                                      </div>
+                                      {workerReview.writtenFeedback && (
+                                        <p className="text-muted-foreground italic">"{workerReview.writtenFeedback}"</p>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  {isFormOpen && (
+                                    <div className="p-3.5 rounded-xl bg-secondary/30 border border-border space-y-3">
+                                      <p className="text-xs font-semibold text-foreground">
+                                        Dual-Blind Worker Review (revealed once both parties submit)
+                                      </p>
+                                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                                        {[
+                                          ['overallRating', 'Overall'],
+                                          ['technicalSkill', 'Technical'],
+                                          ['qualityOfWork', 'Quality'],
+                                          ['communication', 'Comm.'],
+                                          ['timeliness', 'Timeliness'],
+                                        ].map(([key, label]) => (
+                                          <div key={key}>
+                                            <label className="text-muted-foreground block mb-1">{label}</label>
+                                            <select
+                                              value={feedbackForm[key]}
+                                              onChange={(e) => setFeedbackForm({ ...feedbackForm, [key]: Number(e.target.value) })}
+                                              className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
+                                            >
+                                              {[5, 4, 3, 2, 1].map((n) => (
+                                                <option key={n} value={n}>{n} / 5</option>
+                                              ))}
+                                            </select>
+                                          </div>
+                                        ))}
+                                      </div>
+                                      <textarea
+                                        rows={2}
+                                        placeholder="Share honest feedback about this worker's deliverable..."
+                                        value={feedbackForm.writtenFeedback}
+                                        onChange={(e) => setFeedbackForm({ ...feedbackForm, writtenFeedback: e.target.value })}
+                                        className="w-full p-2.5 rounded-md border border-input bg-background text-xs"
+                                      />
+                                      <div className="flex justify-end gap-2">
+                                        <Button size="sm" variant="ghost" className="text-xs" onClick={() => setActiveFeedbackKey(null)}>
+                                          Cancel
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          className="text-xs"
+                                          disabled={submittingFeedback}
+                                          onClick={() => handleSubmitWorkerFeedback(job._id, sub.workerId._id)}
+                                        >
+                                          {submittingFeedback ? 'Submitting...' : 'Submit Worker Review'}
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         ))}
                       </div>

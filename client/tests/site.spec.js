@@ -39,7 +39,11 @@ async function exerciseRoutes(page, routes) {
     const onError = message => {
       if (message.type() === 'error') errors.push(message.text());
     };
+    const onPageError = err => {
+      errors.push(`PAGEERROR: ${err.message}`);
+    };
     page.on('console', onError);
+    page.on('pageerror', onPageError);
     if (new URL(page.url()).pathname !== route) {
       await page.evaluate(path => {
         window.history.pushState({}, '', path);
@@ -48,14 +52,16 @@ async function exerciseRoutes(page, routes) {
     }
     await page.waitForTimeout(500);
     page.off('console', onError);
+    page.off('pageerror', onPageError);
 
-    const bodyText = await page.locator('body').innerText();
+    const bodyText = (await page.locator('body').innerText()).trim();
     const redirectedToRoot = new URL(page.url()).pathname === '/';
+    const isBlankScreen = bodyText.length < 20;
     const hasFatalError = /Application error|Something went wrong|Cannot (read|find)|Internal Server Error/i.test(bodyText);
     const consoleErrors = errors.filter(text => !text.includes('favicon') && !text.includes('Failed to load resource'));
 
-    if (redirectedToRoot || hasFatalError || consoleErrors.length) {
-      findings.push({ route, redirectedToRoot, hasFatalError, consoleErrors });
+    if (redirectedToRoot || isBlankScreen || hasFatalError || consoleErrors.length) {
+      findings.push({ route, redirectedToRoot, isBlankScreen, hasFatalError, consoleErrors });
     }
   }
   return findings;

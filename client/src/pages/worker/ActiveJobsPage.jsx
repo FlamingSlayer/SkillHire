@@ -29,7 +29,7 @@ export default function ActiveJobsPage() {
   const fetchAssignments = async () => {
     setLoading(true);
     try {
-      const res = await applicationAPI.getMyAssignments({ status: 'in-progress' });
+      const res = await applicationAPI.getMyAssignments({ status: 'assigned,in-progress,submitted' });
       setAssignments(res.data.data.assignments || []);
     } catch (err) {
       toast.error('Failed to load active jobs');
@@ -146,8 +146,12 @@ export default function ActiveJobsPage() {
                     <div className="space-y-1.5 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h2 className="text-lg font-bold text-foreground">{job?.title || 'Job Assignment'}</h2>
-                        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 text-xs">
-                          In Progress
+                        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 text-xs capitalize">
+                          {assignment.status === 'submitted'
+                            ? 'Submitted · Pending Approval'
+                            : assignment.status === 'assigned'
+                              ? 'Assigned'
+                              : 'In Progress'}
                         </Badge>
                         <Badge className="bg-cyan-500/15 text-cyan-400 border-cyan-500/30 text-xs">
                           Escrow Locked: ₹{job?.budget?.toLocaleString()}
@@ -174,31 +178,39 @@ export default function ActiveJobsPage() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate('/worker/chat')}
-                        className="text-xs gap-1.5"
-                      >
-                        <MessageSquare size={14} /> Message Client
-                      </Button>
-
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          if (isSubmitOpen) {
-                            setActiveSubmitId(null);
-                          } else {
-                            setSubmissionForm({ description: '', url: '' });
-                            setRecordedVideo(null);
-                            setActiveSubmitId(assignment._id);
+                      {job?.employerId?._id && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            navigate(
+                              `/worker/chat?with=${job.employerId._id}&name=${encodeURIComponent(job.employerId.name || 'Client')}&role=employer`
+                            )
                           }
-                        }}
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs gap-1.5"
-                      >
-                        <Send size={14} />
-                        {isSubmitOpen ? 'Close Drawer' : 'Submit Deliverable'}
-                      </Button>
+                          className="text-xs gap-1.5"
+                        >
+                          <MessageSquare size={14} /> Message Client
+                        </Button>
+                      )}
+
+                      {assignment.status !== 'submitted' && (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            if (isSubmitOpen) {
+                              setActiveSubmitId(null);
+                            } else {
+                              setSubmissionForm({ description: '', url: '' });
+                              setRecordedVideo(null);
+                              setActiveSubmitId(assignment._id);
+                            }
+                          }}
+                          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs gap-1.5"
+                        >
+                          <Send size={14} />
+                          {isSubmitOpen ? 'Close Drawer' : 'Submit Deliverable'}
+                        </Button>
+                      )}
                     </div>
                   </div>
 

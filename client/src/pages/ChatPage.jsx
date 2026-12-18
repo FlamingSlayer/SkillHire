@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import { getSocket } from '@/lib/socket';
 
 export default function ChatPage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [conversations, setConversations] = useState([]);
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -84,9 +86,37 @@ export default function ChatPage() {
   useEffect(() => {
     if (activeConv) {
       setTypingConvId(null);
-      fetchMessages(activeConv._id);
+      if (activeConv.isDraft) {
+        setMessages([]);
+      } else {
+        fetchMessages(activeConv._id);
+      }
     }
   }, [activeConv?._id]);
+
+  useEffect(() => {
+    const withUserId = searchParams.get('with');
+    if (!withUserId || loading || !user?._id) return;
+
+    const existing = conversations.find((conv) =>
+      conv.participants?.some((p) => String(p._id) === String(withUserId))
+    );
+    if (existing) {
+      setActiveConv(existing);
+      return;
+    }
+
+    const withName = searchParams.get('name') || 'User';
+    const withRole = searchParams.get('role') || (user.role === 'employer' ? 'worker' : 'employer');
+    setActiveConv({
+      _id: `draft:${withUserId}`,
+      isDraft: true,
+      participants: [
+        { _id: user._id, name: user.name, role: user.role },
+        { _id: withUserId, name: withName, role: withRole },
+      ],
+    });
+  }, [searchParams, conversations, loading, user?._id]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -143,6 +173,13 @@ export default function ChatPage() {
       });
       setMessages((prev) => [...prev, res.data.data.message]);
       setNewMessage('');
+      if (activeConv.isDraft) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('with');
+        nextParams.delete('name');
+        nextParams.delete('role');
+        setSearchParams(nextParams, { replace: true });
+      }
       if (user?._id) {
         getSocket(user._id)?.emit('stop-typing', {
           receiverId: otherUser._id,
@@ -150,7 +187,13 @@ export default function ChatPage() {
           conversationId: activeConv._id,
         });
       }
-      fetchConversations();
+      const convRes = await chatAPI.getConversations();
+      const updatedConvs = convRes.data.data.conversations || [];
+      setConversations(updatedConvs);
+      const created = updatedConvs.find((c) =>
+        c.participants?.some((p) => String(p._id) === String(otherUser._id))
+      );
+      if (created) setActiveConv(created);
     } catch (error) {
       toast.error('Failed to send message');
     } finally {

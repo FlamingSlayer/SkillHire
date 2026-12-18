@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { applicationAPI, jobAPI, workerAPI } from '@/services/api';
 import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -13,6 +14,7 @@ import {
 import toast from 'react-hot-toast';
 
 export function EmployerApplicationsPage() {
+  const navigate = useNavigate();
   const [jobs, setJobs] = useState([]);
   const [selectedJobId, setSelectedJobId] = useState('');
   const [applications, setApplications] = useState([]);
@@ -57,7 +59,7 @@ export function EmployerApplicationsPage() {
       toast.success(`Application marked as ${status}`);
       fetchJobDetails(selectedJobId);
     } catch (error) {
-      toast.error('Failed to update status');
+      toast.error(error.response?.data?.message || 'Failed to update status');
     }
   };
 
@@ -71,7 +73,7 @@ export function EmployerApplicationsPage() {
       }
       fetchJobDetails(selectedJobId);
     } catch (err) {
-      toast.error('Could not review submission');
+      toast.error(err.response?.data?.message || 'Could not review submission');
     }
   };
 
@@ -284,6 +286,19 @@ export function EmployerApplicationsPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {app.workerId?._id && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          navigate(
+                            `/employer/chat?with=${app.workerId._id}&name=${encodeURIComponent(app.workerId.name || 'Worker')}&role=worker`
+                          )
+                        }
+                      >
+                        Message
+                      </Button>
+                    )}
                     {app.status === 'selected' ? (
                       <Badge className="bg-emerald-500/20 text-emerald-400 border-0 px-3 py-1">Hired / Selected</Badge>
                     ) : app.status === 'rejected' ? (
@@ -321,6 +336,7 @@ export function EmployerApplicationsPage() {
 }
 
 export function RecommendedWorkersPage() {
+  const navigate = useNavigate();
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -389,6 +405,20 @@ export function RecommendedWorkersPage() {
                         </Badge>
                       ))}
                     </div>
+                  )}
+                  {u._id && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full text-xs"
+                      onClick={() =>
+                        navigate(
+                          `/employer/chat?with=${u._id}&name=${encodeURIComponent(u.name || 'Worker')}&role=worker`
+                        )
+                      }
+                    >
+                      Message Specialist
+                    </Button>
                   )}
                 </CardContent>
               </Card>

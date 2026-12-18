@@ -321,7 +321,10 @@ const reviewSubmission = asyncHandler(async (req, res) => {
 const getMyAssignments = asyncHandler(async (req, res) => {
   const { status } = req.query;
   let query = { workerId: req.user._id };
-  if (status) query.status = status;
+  if (status) {
+    const statuses = String(status).split(',').map((s) => s.trim()).filter(Boolean);
+    query.status = statuses.length > 1 ? { $in: statuses } : statuses[0];
+  }
 
   const assignments = await JobAssignment.find(query)
     .populate({

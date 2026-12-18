@@ -350,16 +350,6 @@ export function PostJobPage() {
           </form>
         </CardContent>
       </Card>
-      <ConfirmDialog
-        open={!!confirmCancelId}
-        onOpenChange={(open) => { if (!open) setConfirmCancelId(null); }}
-        title="Cancel this job?"
-        description="This closes applications for this job and refunds any held escrow funds."
-        confirmText="Cancel Job"
-        variant="destructive"
-        loading={cancelling}
-        onConfirm={() => handleCancelJob(confirmCancelId)}
-      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { applicationAPI, jobAPI, workerAPI, matchingAPI, employerAPI, talentSearchAPI } from '@/services/api';
+import { applicationAPI, jobAPI, workerAPI, matchingAPI, employerAPI, talentSearchAPI, proposalAPI } from '@/services/api';
 import { Input } from '@/components/ui/input';
 import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,7 +21,28 @@ export function EmployerApplicationsPage() {
   const [applications, setApplications] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [viewMode, setViewMode] = useState('list');
+  const [counterOfferAppId, setCounterOfferAppId] = useState(null);
+  const [counterForm, setCounterForm] = useState({ rate: '', timeline: '', note: '' });
   const [loading, setLoading] = useState(true);
+
+  const handleSendCounterOffer = async (appId) => {
+    if (!counterForm.rate || Number(counterForm.rate) <= 0) {
+      return toast.error('Enter a valid counter-offer amount');
+    }
+    try {
+      await proposalAPI.sendCounterOffer(appId, {
+        rate: Number(counterForm.rate),
+        timeline: counterForm.timeline,
+        note: counterForm.note,
+      });
+      toast.success('Counter-offer sent!');
+      setCounterOfferAppId(null);
+      setCounterForm({ rate: '', timeline: '', note: '' });
+      fetchJobDetails(selectedJobId);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send counter-offer');
+    }
+  };
 
   useEffect(() => {
     jobAPI.getMyJobs()
@@ -338,6 +359,17 @@ export function EmployerApplicationsPage() {
                       {app.coverNote && (
                         <p className="text-xs text-muted-foreground italic mt-1">"{app.coverNote}"</p>
                       )}
+                      {(app.proposedRate > 0 || app.proposedTimeline) && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Proposal: {app.proposedRate > 0 && <strong className="text-foreground">₹{Number(app.proposedRate).toLocaleString()}</strong>}
+                          {app.proposedTimeline && ` · ${app.proposedTimeline}`}
+                        </p>
+                      )}
+                      {app.counterOffer?.status && app.counterOffer.status !== 'none' && (
+                        <p className="text-xs text-primary mt-0.5">
+                          Counter-offer: ₹{Number(app.counterOffer.rate).toLocaleString()} ({app.counterOffer.status})
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -361,6 +393,16 @@ export function EmployerApplicationsPage() {
                       <Badge variant="destructive" className="px-3 py-1">Rejected</Badge>
                     ) : (
                       <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setCounterOfferAppId(counterOfferAppId === app._id ? null : app._id);
+                            setCounterForm({ rate: app.proposedRate || '', timeline: app.proposedTimeline || '', note: '' });
+                          }}
+                        >
+                          Counter-Offer
+                        </Button>
                         <Button size="sm" variant="outline" onClick={() => handleUpdateStatus(app._id, 'rejected')}>
                           <XCircle size={14} className="mr-1" /> Reject
                         </Button>
@@ -371,6 +413,33 @@ export function EmployerApplicationsPage() {
                     )}
                   </div>
                 </CardContent>
+                {counterOfferAppId === app._id && (
+                  <div className="px-5 pb-4 pt-2 border-t border-border flex flex-wrap gap-2 items-center bg-secondary/20">
+                    <Input
+                      type="number"
+                      min="1"
+                      placeholder="Offer ₹"
+                      value={counterForm.rate}
+                      onChange={(e) => setCounterForm({ ...counterForm, rate: e.target.value })}
+                      className="w-28 h-8 text-xs"
+                    />
+                    <Input
+                      placeholder="Timeline (e.g. 5 days)"
+                      value={counterForm.timeline}
+                      onChange={(e) => setCounterForm({ ...counterForm, timeline: e.target.value })}
+                      className="w-36 h-8 text-xs"
+                    />
+                    <Input
+                      placeholder="Optional note..."
+                      value={counterForm.note}
+                      onChange={(e) => setCounterForm({ ...counterForm, note: e.target.value })}
+                      className="flex-1 min-w-[140px] h-8 text-xs"
+                    />
+                    <Button size="sm" className="h-8 text-xs" onClick={() => handleSendCounterOffer(app._id)}>
+                      Send Offer
+                    </Button>
+                  </div>
+                )}
               </Card>
             ))
             )}

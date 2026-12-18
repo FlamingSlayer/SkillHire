@@ -23,6 +23,8 @@ const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('@/pages/TermsPage'));
 const PublicWorkerProfilePage = lazy(() => import('@/pages/PublicWorkerProfilePage'));
 const PublicEmployerProfilePage = lazy(() => import('@/pages/PublicEmployerProfilePage'));
+const PublicBrowseJobsPage = lazy(() => import('@/pages/PublicBrowseJobsPage'));
+const PublicTalentPage = lazy(() => import('@/pages/PublicTalentPage'));
 const OAuthCallbackPage = lazy(() => import('@/pages/auth/OAuthCallbackPage'));
 
 // Shared Pages
@@ -32,6 +34,7 @@ const DisputePage = lazy(() => import('@/pages/DisputePage'));
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'));
 const WalletEscrowPage = lazy(() => import('@/pages/WalletEscrowPage'));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
+const InterviewsPage = lazy(() => import('@/pages/InterviewsPage'));
 
 // Worker Pages
 const WorkerDashboard = lazy(() => import('@/pages/worker/DashboardPage'));
@@ -129,6 +132,8 @@ export default function App() {
       <Route path="/auth/callback" element={<OAuthCallbackPage />} />
       <Route path="/workers/:id" element={<PublicWorkerProfilePage />} />
       <Route path="/employers/:id" element={<PublicEmployerProfilePage />} />
+      <Route path="/jobs" element={<PublicBrowseJobsPage />} />
+      <Route path="/talent" element={<PublicTalentPage />} />
 
       {/* Worker Routes */}
       <Route
@@ -227,6 +232,16 @@ export default function App() {
         }
       >
         <Route index element={<SettingsPage />} />
+      </Route>
+      <Route
+        path="/interviews"
+        element={
+          <ProtectedRoute allowedRoles={['worker', 'employer']}>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<InterviewsPage />} />
       </Route>
 
         {/* Fallback */}

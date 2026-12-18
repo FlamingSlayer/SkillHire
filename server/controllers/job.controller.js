@@ -586,9 +586,33 @@ const respondChangeOrder = asyncHandler(async (req, res) => {
   apiResponse(res, 200, true, `Change request ${status}`, { job, changeRequest: cr });
 });
 
+// Public-safe open jobs directory (no auth required)
+const getPublicJobs = asyncHandler(async (req, res) => {
+  const { search = '', workType = '' } = req.query;
+  const query = { status: 'open', visibility: 'public' };
+  if (workType && ['remote', 'onsite', 'hybrid'].includes(workType)) query.workType = workType;
+  if (search && typeof search === 'string') {
+    const safe = escapeRegex(search);
+    if (safe) {
+      query.$or = [
+        { title: { $regex: safe, $options: 'i' } },
+        { description: { $regex: safe, $options: 'i' } },
+      ];
+    }
+  }
+  const jobs = await Job.find(query)
+    .populate('requiredSkills.skillId', 'name')
+    .populate('employerId', 'name avatar location')
+    .select('title description budget duration workType billingType hourlyRate category requiredSkills createdAt employerId')
+    .sort({ createdAt: -1 })
+    .limit(30);
+  apiResponse(res, 200, true, 'Public jobs retrieved', { jobs });
+});
+
 module.exports = {
   createJob,
   getJobs,
+  getPublicJobs,
   getJobById,
   getMyJobs,
   updateJob,

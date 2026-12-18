@@ -557,10 +557,53 @@ const syncGithubProfile = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @desc    Public-safe specialist directory (no auth required)
+ * @route   GET /api/workers/public
+ * @access  Public
+ */
+const getPublicWorkers = asyncHandler(async (req, res) => {
+  const { search = '' } = req.query;
+  const profiles = await WorkerProfile.find({})
+    .select('-walletBalance -escrowHeld -githubVerification')
+    .sort({ overallRating: -1, totalJobsCompleted: -1 })
+    .limit(40);
+  const userIds = profiles.map((p) => p.userId);
+  const [users, workerSkills] = await Promise.all([
+    User.find({ _id: { $in: userIds }, role: 'worker', isActive: true }).select('name avatar location isVerified'),
+    WorkerSkill.find({ workerId: { $in: userIds } }).populate('skillId', 'name'),
+  ]);
+  const userMap = new Map(users.map((u) => [String(u._id), u]));
+  const skillMap = new Map();
+  workerSkills.forEach((ws) => {
+    const k = String(ws.workerId);
+    if (!skillMap.has(k)) skillMap.set(k, []);
+    skillMap.get(k).push(ws);
+  });
+
+  const lower = String(search || '').trim().toLowerCase();
+  const workers = profiles
+    .map((p) => {
+      const user = userMap.get(String(p.userId));
+      if (!user) return null;
+      const skills = skillMap.get(String(p.userId)) || [];
+      if (lower) {
+        const hay = `${user.name} ${p.headline || ''} ${p.bio || ''} ${skills.map((s) => s.skillId?.name || '').join(' ')}`.toLowerCase();
+        if (!hay.includes(lower)) return null;
+      }
+      return { user, profile: p, skills };
+    })
+    .filter(Boolean)
+    .slice(0, 30);
+
+  apiResponse(res, 200, true, 'Public talent directory retrieved', { workers });
+});
+
 module.exports = {
   getMyProfile,
   updateProfile,
   getWorkerById,
+  getPublicWorkers,
   searchWorkers,
   updatePrivacy,
   generateGithubChallenge,

@@ -4,6 +4,7 @@ const {
   getMyProfile,
   updateProfile,
   getWorkerById,
+  getPublicWorkers,
   searchWorkers,
   updatePrivacy,
   generateGithubChallenge,
@@ -20,6 +21,7 @@ router.post('/github-challenge', protect, authorize('worker'), generateGithubCha
 router.post('/sync-github', protect, authorize('worker'), syncGithubProfile);
 router.delete('/unlink-github', protect, authorize('worker'), unlinkGithubProfile);
 router.get('/search', protect, authorize('employer', 'admin'), searchWorkers);
+router.get('/public', getPublicWorkers);
 router.get('/:id', getWorkerById);
 
 module.exports = router;

@@ -7,7 +7,7 @@ import {
   Users, Settings, BarChart3, Award, ClipboardList, Plus,
   CheckCircle, Clock, MessageSquare, BookOpen, Flag, Layers,
   FolderOpen, Bookmark, Target, Trophy, AlertTriangle, Code2, Wallet,
-  Building2, History, Bell, ScrollText
+  Building2, History, Bell, ScrollText, Calendar
 } from 'lucide-react';
 
 const workerLinks = [
@@ -27,6 +27,7 @@ const workerLinks = [
   { to: '/worker/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/worker/skill-gap', label: 'Skill Gap', icon: Target },
   { to: '/worker/chat', label: 'Messages', icon: MessageSquare },
+  { to: '/interviews', label: 'Interviews', icon: Calendar },
   { to: '/worker/notifications', label: 'Notifications', icon: Bell },
   { to: '/worker/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/worker/disputes', label: 'Disputes', icon: AlertTriangle },
@@ -44,6 +45,7 @@ const employerLinks = [
   { to: '/employer/recommended-workers', label: 'Find Workers', icon: Users },
   { to: '/employer/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/employer/chat', label: 'Messages', icon: MessageSquare },
+  { to: '/interviews', label: 'Interviews', icon: Calendar },
   { to: '/employer/notifications', label: 'Notifications', icon: Bell },
   { to: '/employer/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/employer/disputes', label: 'Disputes', icon: AlertTriangle },

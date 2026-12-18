@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { MessageSquare, Send, ArrowLeft, Search, Circle, Paperclip, FileText, X, Check, CheckCheck } from 'lucide-react';
 import { chatAPI, uploadAPI } from '@/services/api';
@@ -309,6 +309,7 @@ export default function ChatPage() {
                       ${isActive ? 'bg-secondary font-medium' : ''}`}
                   >
                     <Avatar className="h-10 w-10 shrink-0">
+                      {other.avatar && <AvatarImage src={other.avatar} alt={other.name} className="object-cover" />}
                       <AvatarFallback className="text-sm">{other.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
@@ -345,6 +346,9 @@ export default function ChatPage() {
                   <ArrowLeft size={20} />
                 </button>
                 <Avatar className="h-9 w-9">
+                  {getOtherUser(activeConv).avatar && (
+                    <AvatarImage src={getOtherUser(activeConv).avatar} alt={getOtherUser(activeConv).name} className="object-cover" />
+                  )}
                   <AvatarFallback className="text-sm">
                     {getOtherUser(activeConv).name?.charAt(0)?.toUpperCase()}
                   </AvatarFallback>

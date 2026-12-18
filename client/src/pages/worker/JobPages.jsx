@@ -422,6 +422,38 @@ export function JobDetailPage() {
               ))}
             </div>
           </div>
+
+          {(job.billingType === 'hourly' || job.deadline || job.maxRevisions !== undefined) && (
+            <div className="pt-4 border-t border-border flex flex-wrap gap-4 text-xs text-muted-foreground">
+              <span>
+                Billing: <strong className="text-foreground capitalize">{job.billingType || 'fixed'}</strong>
+                {job.billingType === 'hourly' && job.hourlyRate > 0 ? ` (₹${job.hourlyRate}/hr${job.weeklyHourCap ? `, max ${job.weeklyHourCap}h/wk` : ''})` : ''}
+              </span>
+              <span>Included revisions: <strong className="text-foreground">{job.maxRevisions ?? 2}</strong></span>
+              {job.deadline && (
+                <span>Deadline: <strong className="text-foreground">{new Date(job.deadline).toLocaleDateString()}</strong></span>
+              )}
+            </div>
+          )}
+
+          {Array.isArray(job.attachments) && job.attachments.length > 0 && (
+            <div className="pt-4 border-t border-border space-y-2">
+              <h4 className="font-semibold text-sm">Reference Spec / Brief Attachments</h4>
+              <div className="flex flex-wrap gap-2">
+                {job.attachments.map((att, idx) => (
+                  <a
+                    key={idx}
+                    href={att.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-secondary/40 text-xs hover:border-primary hover:text-primary"
+                  >
+                    {att.originalName || `Attachment ${idx + 1}`}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 

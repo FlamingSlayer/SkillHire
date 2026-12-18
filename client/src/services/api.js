@@ -92,6 +92,7 @@ export const workerAPI = {
   getProfile: () => api.get('/workers/profile'),
   updateProfile: (data) => api.put('/workers/profile', data),
   getWorkerById: (id) => api.get(`/workers/${id}`),
+  getPublicWorkers: (params) => api.get('/workers/public', { params }),
   searchWorkers: (params) => api.get('/workers/search', { params }),
   updatePrivacy: (data) => api.put('/workers/privacy', data),
   getGithubChallenge: (githubUsername) => api.post('/workers/github-challenge', { githubUsername }),
@@ -133,6 +134,7 @@ export const assessmentAPI = {
 export const jobAPI = {
   create: (data) => api.post('/jobs', data),
   getAll: (params) => api.get('/jobs', { params }),
+  getPublic: (params) => api.get('/jobs/public', { params }),
   getById: (id) => api.get(`/jobs/${id}`),
   getMyJobs: (params) => api.get('/jobs/my-jobs', { params }),
   update: (id, data) => api.put(`/jobs/${id}`, data),
@@ -149,6 +151,7 @@ export const applicationAPI = {
   reviewSubmission: (id, data) => api.put(`/applications/submissions/${id}/review`, data),
   getMyAssignments: (params) => api.get('/applications/my-assignments', { params }),
   getJobSubmissions: (jobId) => api.get(`/applications/job/${jobId}/submissions`),
+  withdraw: (id) => api.delete(`/applications/${id}`),
 };
 
 // ==================== FEEDBACK ====================

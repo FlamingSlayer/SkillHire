@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { applicationAPI } from '@/services/api';
+import { applicationAPI, proposalAPI } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -87,6 +87,26 @@ export function WorkerApplicationsPage() {
     );
   }
 
+  const handleWithdraw = async (appId) => {
+    try {
+      await applicationAPI.withdraw(appId);
+      toast.success('Application withdrawn');
+      fetchApplications();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to withdraw');
+    }
+  };
+
+  const handleCounterDecision = async (appId, decision) => {
+    try {
+      await proposalAPI.respondCounterOffer(appId, decision);
+      toast.success(`Counter-offer ${decision}`);
+      fetchApplications();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not respond to counter-offer');
+    }
+  };
+
   const getStatusBadge = (status) => {
     switch (status) {
       case 'selected': return <Badge variant="success" className="bg-emerald-500/20 text-emerald-400 border-0">Selected / Hired</Badge>;
@@ -123,6 +143,26 @@ export function WorkerApplicationsPage() {
                     {app.coverNote && (
                       <p className="text-xs text-muted-foreground italic mt-2">"{app.coverNote}"</p>
                     )}
+                    {(app.proposedRate > 0 || app.proposedTimeline) && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Your proposal:
+                        {app.proposedRate > 0 && <strong className="text-foreground"> ₹{Number(app.proposedRate).toLocaleString()}</strong>}
+                        {app.proposedTimeline && <span> · {app.proposedTimeline}</span>}
+                      </p>
+                    )}
+                    {app.counterOffer?.status === 'pending' && (
+                      <div className="mt-2 p-2.5 rounded-md border border-primary/40 bg-primary/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span>
+                          <strong>Counter-offer:</strong> ₹{Number(app.counterOffer.rate).toLocaleString()}
+                          {app.counterOffer.timeline ? ` · ${app.counterOffer.timeline}` : ''}
+                          {app.counterOffer.note ? ` — "${app.counterOffer.note}"` : ''}
+                        </span>
+                        <div className="flex gap-1.5">
+                          <Button size="sm" className="h-7 text-xs" onClick={() => handleCounterDecision(app._id, 'accepted')}>Accept</Button>
+                          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleCounterDecision(app._id, 'declined')}>Decline</Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3 self-end md:self-center">
@@ -130,6 +170,17 @@ export function WorkerApplicationsPage() {
                       <div className="text-xs font-semibold text-muted-foreground">Match Score</div>
                       <span className="text-lg font-bold text-primary">{Math.round(app.matchScore || 0)}%</span>
                     </div>
+
+                    {!isSelected && app.status !== 'rejected' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs h-8 text-destructive hover:text-destructive"
+                        onClick={() => handleWithdraw(app._id)}
+                      >
+                        Withdraw
+                      </Button>
+                    )}
 
                     {isSelected && (
                       <Button

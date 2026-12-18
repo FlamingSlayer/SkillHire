@@ -3,6 +3,7 @@ const router = express.Router();
 const {
   createJob,
   getJobs,
+  getPublicJobs,
   getJobById,
   getMyJobs,
   updateJob,
@@ -21,6 +22,7 @@ const { authorize } = require('../middleware/role.middleware');
 router.post('/ai-scope', protect, authorize('employer', 'admin'), aiScopeJob);
 router.post('/flash', protect, authorize('employer'), createFlashTask);
 router.get('/flash/active', protect, getActiveFlashTasks);
+router.get('/public', getPublicJobs);
 router.post('/flash/:id/claim', protect, authorize('worker'), claimFlashTask);
 
 router.post('/', protect, authorize('employer'), createJob);

@@ -417,9 +417,21 @@ const respondCounterOffer = asyncHandler(async (req, res) => {
   apiResponse(res, 200, true, `Counter-offer ${decision}`, { application });
 });
 
+// Worker: Withdraw pending application
+const withdrawApplication = asyncHandler(async (req, res) => {
+  const application = await Application.findOne({ _id: req.params.id, workerId: req.user._id });
+  if (!application) return apiResponse(res, 404, false, 'Application not found');
+  if (application.status === 'selected') {
+    return apiResponse(res, 400, false, 'Cannot withdraw an already hired application');
+  }
+  await Application.deleteOne({ _id: application._id });
+  await Job.findByIdAndUpdate(application.jobId, { $inc: { applicantCount: -1 } });
+  apiResponse(res, 200, true, 'Application withdrawn');
+});
+
 module.exports = {
   applyForJob, getMyApplications, getJobApplications,
   updateApplicationStatus, submitWork, reviewSubmission,
   getMyAssignments, getJobSubmissions,
-  sendCounterOffer, respondCounterOffer,
+  sendCounterOffer, respondCounterOffer, withdrawApplication,
 };

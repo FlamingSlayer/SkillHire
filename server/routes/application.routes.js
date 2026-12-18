@@ -4,7 +4,7 @@ const {
   applyForJob, getMyApplications, getJobApplications,
   updateApplicationStatus, submitWork, reviewSubmission,
   getMyAssignments, getJobSubmissions,
-  sendCounterOffer, respondCounterOffer,
+  sendCounterOffer, respondCounterOffer, withdrawApplication,
 } = require('../controllers/application.controller');
 const { protect } = require('../middleware/auth.middleware');
 const { authorize } = require('../middleware/role.middleware');
@@ -14,6 +14,7 @@ router.post('/apply', protect, authorize('worker'), applyForJob);
 router.get('/my-applications', protect, authorize('worker'), getMyApplications);
 router.get('/my-assignments', protect, authorize('worker'), getMyAssignments);
 router.post('/submit-work', protect, authorize('worker'), submitWork);
+router.delete('/:id', protect, authorize('worker'), withdrawApplication);
 
 // Employer routes
 router.get('/job/:jobId', protect, authorize('employer'), getJobApplications);

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { jobAPI, applicationAPI, feedbackAPI, escrowAPI } from '@/services/api';
+import { jobAPI, applicationAPI, feedbackAPI, escrowAPI, changeOrderAPI } from '@/services/api';
 import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -253,6 +253,57 @@ export default function EmployerActiveProjectsPage() {
                   )}
 
                   <ProjectWorkspaceTools jobId={job._id} role="employer" />
+
+                  {/* Revisions Cap, Deadline & Pending Change Requests */}
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                    <span>Revisions: <strong className="text-foreground">{job.revisionsUsed || 0} / {job.maxRevisions ?? 2}</strong></span>
+                    {job.deadline && (
+                      <span>Deadline: <strong className="text-foreground">{new Date(job.deadline).toLocaleDateString()}</strong></span>
+                    )}
+                    {job.billingType === 'hourly' && job.hourlyRate > 0 && (
+                      <span>Hourly: <strong className="text-foreground">₹{job.hourlyRate}/hr</strong></span>
+                    )}
+                  </div>
+
+                  {Array.isArray(job.changeRequests) && job.changeRequests.length > 0 && (
+                    <div className="space-y-2 p-3 rounded-md border border-border bg-secondary/20 text-xs">
+                      <p className="font-semibold">Scope Change Requests ({job.changeRequests.length})</p>
+                      {job.changeRequests.map((cr) => (
+                        <div key={cr._id} className="flex flex-wrap items-center justify-between gap-2 p-2 rounded bg-background border border-border">
+                          <span><strong>{cr.title}</strong> — ₹{Number(cr.amount || 0).toLocaleString()}</span>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="capitalize text-[10px]">{cr.status}</Badge>
+                            {cr.status === 'pending' && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="text-emerald-600 font-semibold hover:underline"
+                                  onClick={async () => {
+                                    await changeOrderAPI.respond(job._id, cr._id, 'accepted');
+                                    toast.success('Change request accepted');
+                                    fetchActiveProjects();
+                                  }}
+                                >
+                                  Accept
+                                </button>
+                                <button
+                                  type="button"
+                                  className="text-destructive hover:underline"
+                                  onClick={async () => {
+                                    await changeOrderAPI.respond(job._id, cr._id, 'declined');
+                                    toast.success('Change request declined');
+                                    fetchActiveProjects();
+                                  }}
+                                >
+                                  Decline
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   <div>
                     <span className="text-xs font-semibold text-muted-foreground block mb-2">

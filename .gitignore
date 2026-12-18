@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.local
+.env.*
+!.env.example
+dist/
+build/
+*.log
+.DS_Store
+Thumbs.db
+server/data/
+data/
+test-results/
+playwright-report/
+coverage/

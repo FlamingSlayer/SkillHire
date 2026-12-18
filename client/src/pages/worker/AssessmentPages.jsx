@@ -1,0 +1,367 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { assessmentAPI } from '@/services/api';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
+import { ClipboardList, Clock, Award, CheckCircle, ArrowRight, AlertTriangle } from 'lucide-react';
+import toast from 'react-hot-toast';
+
+export function AssessmentListPage() {
+  const [assessments, setAssessments] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchAssessments();
+  }, []);
+
+  const fetchAssessments = async () => {
+    try {
+      const res = await assessmentAPI.getAll();
+      setAssessments(res.data.data.assessments || []);
+    } catch (error) {
+      toast.error('Failed to load assessments');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold">Skill Assessments & Verification</h1>
+          <p className="text-sm text-muted-foreground">Take timed quizzes (Level 2) and hands-on coding challenges (Level 3) to boost your match score.</p>
+        </div>
+        <Link to="/worker/code-challenges">
+          <Button variant="secondary" className="gap-2">
+            <span>Open Code Sandbox</span>
+            <ArrowRight size={14} />
+          </Button>
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {assessments.map((a) => (
+          <Card key={a._id} className="hover:border-primary/30 transition-all flex flex-col justify-between">
+            <CardHeader>
+              <div className="flex justify-between items-start gap-2">
+                <Badge variant="outline" className="text-xs">{a.skillId?.name || 'Skill'}</Badge>
+                {a.myBestResult && (
+                  <Badge variant={a.myBestResult.passed ? 'success' : 'destructive'}>
+                    {a.myBestResult.passed ? 'Verified Pass' : 'Failed'} ({a.myBestResult.percentage}%)
+                  </Badge>
+                )}
+              </div>
+              <CardTitle className="text-lg mt-2">{a.title}</CardTitle>
+              <CardDescription>{a.description}</CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1"><Clock size={14} /> {a.timeLimit} mins</span>
+                <span className="flex items-center gap-1"><Award size={14} /> Pass: {a.passingScore}%</span>
+              </div>
+
+              <Link to={`/worker/assessments/${a._id}`}>
+                <Button className="w-full">
+                  {a.myBestResult ? 'Retake Quiz' : 'Start Assessment'} <ArrowRight size={16} className="ml-2" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function TakeAssessmentPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [assessment, setAssessment] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [answers, setAnswers] = useState({});
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState(null);
+  const [tabSwitches, setTabSwitches] = useState(0);
+  const [strikeWarning, setStrikeWarning] = useState(false);
+
+  const answersRef = useRef(answers);
+  const timeLeftRef = useRef(timeLeft);
+  const tabSwitchesRef = useRef(tabSwitches);
+  const submittingRef = useRef(submitting);
+  const resultRef = useRef(result);
+  const assessmentRef = useRef(assessment);
+
+  useEffect(() => { answersRef.current = answers; }, [answers]);
+  useEffect(() => { timeLeftRef.current = timeLeft; }, [timeLeft]);
+  useEffect(() => { tabSwitchesRef.current = tabSwitches; }, [tabSwitches]);
+  useEffect(() => { submittingRef.current = submitting; }, [submitting]);
+  useEffect(() => { resultRef.current = result; }, [result]);
+  useEffect(() => { assessmentRef.current = assessment; }, [assessment]);
+
+  useEffect(() => {
+    const fetchAssessment = async () => {
+      try {
+        const res = await assessmentAPI.getById(id);
+        setAssessment(res.data.data.assessment);
+        setQuestions(res.data.data.questions || []);
+        const initialSecs = (res.data.data.assessment?.timeLimit || 15) * 60;
+        timeLeftRef.current = initialSecs;
+        setTimeLeft(initialSecs);
+      } catch (error) {
+        toast.error('Failed to load assessment');
+        navigate('/worker/assessments');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchAssessment();
+  }, [id, navigate]);
+
+  const handleSubmit = useCallback(async (overrideTabSwitches) => {
+    if (submittingRef.current || resultRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    const currentSwitches = overrideTabSwitches ?? tabSwitchesRef.current;
+
+    try {
+      const formattedAnswers = Object.entries(answersRef.current).map(([qId, optIdx]) => ({
+        questionId: qId,
+        selectedOption: optIdx,
+      }));
+
+      const totalLimitSecs = (assessmentRef.current?.timeLimit || 15) * 60;
+      const res = await assessmentAPI.submit(id, {
+        answers: formattedAnswers,
+        timeTaken: Math.max(0, totalLimitSecs - timeLeftRef.current),
+        tabSwitchCount: currentSwitches,
+      });
+
+      const data = res.data.data;
+      setResult(data);
+
+      if (data.cheatingFlag) {
+        toast.error('Assessment flagged: Proctoring violation detected.');
+      } else if (data.passed) {
+        toast.success('Skill verified. Level 2 verification badge awarded.');
+      } else {
+        toast.error('Did not meet passing score');
+      }
+    } catch (error) {
+      toast.error('Failed to submit assessment');
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  }, [id]);
+
+  // Anti-Cheat: Tab Switch & Window Focus Detection
+  useEffect(() => {
+    if (result || submitting) return;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden && !submittingRef.current && !resultRef.current) {
+        const newCount = tabSwitchesRef.current + 1;
+        tabSwitchesRef.current = newCount;
+        setTabSwitches(newCount);
+
+        if (newCount === 1) {
+          setStrikeWarning(true);
+          toast.error('Strike 1/2: Tab switch detected. Do not leave this tab during a proctored test.', {
+            duration: 5000,
+          });
+        } else if (newCount >= 2) {
+          toast.error('Strike 2/2: Assessment terminated due to proctoring violation.', {
+            duration: 6000,
+          });
+          handleSubmit(newCount);
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [result, submitting, handleSubmit]);
+
+  // Timer Countdown (stable interval without recreating each second)
+  useEffect(() => {
+    if (loading || submitting || result) return;
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          timeLeftRef.current = 0;
+          handleSubmit();
+          return 0;
+        }
+        const next = prev - 1;
+        timeLeftRef.current = next;
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [loading, submitting, result, handleSubmit]);
+
+  const handleSelectOption = (questionId, optionIndex) => {
+    setAnswers((prev) => ({ ...prev, [questionId]: optionIndex }));
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (result) {
+    return (
+      <Card className="max-w-xl mx-auto text-center p-6 border-border bg-card">
+        <CardContent className="space-y-4">
+          <div className="p-4 rounded-full bg-primary/10 w-fit mx-auto">
+            {result.cheatingFlag ? (
+              <AlertTriangle size={48} className="text-rose-500" />
+            ) : result.passed ? (
+              <CheckCircle size={48} className="text-emerald-400" />
+            ) : (
+              <AlertTriangle size={48} className="text-amber-400" />
+            )}
+          </div>
+
+          <h2 className="text-2xl font-bold">
+            {result.cheatingFlag
+              ? 'Proctoring Violation Flagged'
+              : result.passed
+              ? 'Skill Verified!'
+              : 'Assessment Complete'}
+          </h2>
+
+          {result.cheatingFlag ? (
+            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+              <p className="font-semibold mb-1">Violation: {result.tabSwitchCount} unauthorized tab switches detected.</p>
+              <p className="text-muted-foreground">External searches and AI assistant prompts are prohibited. Skill verification was denied.</p>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">
+              You scored <span className="font-bold text-foreground">{result.percentage}%</span> (Passing score: {result.passingScore}%)
+            </p>
+          )}
+
+          <div className="flex items-center justify-center gap-2 pt-2">
+            <Button onClick={() => navigate('/worker/assessments')}>Back to Assessments</Button>
+            <Button variant="outline" onClick={() => navigate('/worker/code-challenges')}>
+              Try Hands-On Code Sandbox
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const formatTime = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
+  return (
+    <div
+      className="max-w-3xl mx-auto space-y-6 select-none"
+      onCopy={(e) => {
+        e.preventDefault();
+        toast.error('Copying question text is prohibited in proctored mode.');
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {/* Top Proctoring & Timer Lockdown Banner */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl bg-card border border-border gap-3 shadow-sm">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+              AI-Proctored Session Active
+            </span>
+          </div>
+          <h1 className="font-bold text-lg">{assessment?.title}</h1>
+          <p className="text-xs text-muted-foreground">{questions.length} Questions • Copy-paste locked</p>
+        </div>
+
+        <div className="flex items-center gap-2 self-end sm:self-center">
+          <Badge
+            variant="outline"
+            className={`text-xs ${tabSwitches > 0 ? 'text-rose-400 border-rose-500/30 bg-rose-500/10' : 'text-muted-foreground'}`}
+          >
+            Tab Switches: {tabSwitches}/2 Strikes
+          </Badge>
+
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary text-sm font-mono font-bold">
+            <Clock size={16} className="text-primary" /> {formatTime(timeLeft)}
+          </div>
+        </div>
+      </div>
+
+      {strikeWarning && tabSwitches === 1 && (
+        <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between">
+          <span>Strike 1 Warning: One more tab switch will automatically fail this test.</span>
+          <Button size="sm" variant="ghost" onClick={() => setStrikeWarning(false)} className="h-6 text-xs">
+            I Understand
+          </Button>
+        </div>
+      )}
+
+      {/* Questions List */}
+      <div className="space-y-6">
+        {questions.map((q, idx) => (
+          <Card key={q._id} className="border-border bg-card">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-medium">
+                {idx + 1}. {q.questionText}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {q.options?.map((opt, optIdx) => (
+                <div
+                  key={optIdx}
+                  onClick={() => handleSelectOption(q._id, optIdx)}
+                  className={`p-3 rounded-lg border cursor-pointer text-sm transition-all ${
+                    answers[q._id] === optIdx
+                      ? 'border-primary bg-primary/10 text-primary font-medium'
+                      : 'border-border hover:bg-secondary/40'
+                  }`}
+                >
+                  {opt.text}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ))}
+
+        <div className="pt-2 flex justify-end">
+          <Button
+            size="lg"
+            onClick={() => handleSubmit(tabSwitches)}
+            disabled={submitting}
+            className="w-full sm:w-auto px-8 font-semibold shadow-md"
+          >
+            {submitting ? 'Submitting & Proctoring...' : 'Submit Assessment'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,172 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Light Theme: Crisp white & warm paper surface with burnt orange accent */
+  :root,
+  [data-theme="light"] {
+    --background: 42 33% 97%;
+    --foreground: 30 8% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 30 8% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 30 8% 9%;
+    --primary: 14 78% 46%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 38 24% 92%;
+    --secondary-foreground: 30 8% 12%;
+    --muted: 40 18% 93%;
+    --muted-foreground: 34 9% 36%;
+    --accent: 161 46% 24%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 36 16% 84%;
+    --input: 36 16% 78%;
+    --ring: 14 78% 46%;
+    --radius: 0.25rem;
+  }
+
+  /* High-Contrast Dark Theme: Charcoal studio surface & vibrant orange accent */
+  .dark,
+  [data-theme="dark"] {
+    --background: 30 7% 8%;
+    --foreground: 40 25% 94%;
+    --card: 30 6% 12%;
+    --card-foreground: 40 25% 94%;
+    --popover: 30 6% 12%;
+    --popover-foreground: 40 25% 94%;
+    --primary: 14 82% 55%;
+    --primary-foreground: 30 7% 8%;
+    --secondary: 30 7% 17%;
+    --secondary-foreground: 40 25% 94%;
+    --muted: 30 6% 15%;
+    --muted-foreground: 36 12% 72%;
+    --accent: 158 45% 38%;
+    --accent-foreground: 40 25% 94%;
+    --destructive: 0 74% 55%;
+    --destructive-foreground: 40 25% 94%;
+    --border: 30 8% 23%;
+    --input: 30 8% 25%;
+    --ring: 14 82% 55%;
+    --radius: 0.25rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    min-height: 100vh;
+    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+}
+
+/* Crisp custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--background));
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
+}
+
+/* Skip to content accessibility link */
+.skip-to-content {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  padding: 10px 18px;
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 2px solid hsl(var(--primary));
+  transition: top 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skip-to-content:focus {
+  top: 12px;
+  outline: none;
+}
+
+/* Skeleton loading animation */
+@keyframes shimmer-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.loading-skeleton {
+  background-color: hsl(var(--secondary));
+  animation: shimmer-pulse 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Print stylesheet for legal, wallet, and profile views */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-size: 12pt !important;
+    line-height: 1.45 !important;
+  }
+
+  nav,
+  aside,
+  header,
+  footer,
+  .no-print,
+  button:not(.print-keep),
+  [data-no-print="true"] {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  a[href]::after {
+    content: " (" attr(href) ")";
+    font-size: 10pt;
+    color: #555555;
+  }
+
+  a[href^="#"]::after,
+  a[href^="/"]::after {
+    content: "";
+  }
+}

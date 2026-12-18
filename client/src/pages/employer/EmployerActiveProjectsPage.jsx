@@ -1,0 +1,270 @@
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { jobAPI, applicationAPI } from '@/services/api';
+import { safeUrl } from '@/lib/utils';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Briefcase, Clock, ShieldCheck, CheckCircle2, MessageSquare,
+  Sparkles, ExternalLink, Video, AlertCircle, Users
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+
+export default function EmployerActiveProjectsPage() {
+  const navigate = useNavigate();
+  const [activeJobs, setActiveJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedJobSubmissions, setSelectedJobSubmissions] = useState({});
+
+  useEffect(() => {
+    fetchActiveProjects();
+  }, []);
+
+  const fetchActiveProjects = async () => {
+    setLoading(true);
+    try {
+      const res = await jobAPI.getMyJobs();
+      const allJobs = res.data.data.jobs || [];
+      const inProgress = allJobs.filter((j) => j.status === 'in-progress' || j.status === 'open');
+      setActiveJobs(inProgress);
+
+      // Load deliverables for in-progress jobs
+      for (const job of inProgress) {
+        try {
+          const subRes = await applicationAPI.getJobSubmissions(job._id);
+          setSelectedJobSubmissions((prev) => ({
+            ...prev,
+            [job._id]: subRes.data.data.submissions || [],
+          }));
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      toast.error('Failed to load active projects');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReviewSubmission = async (submissionId, status, jobId) => {
+    try {
+      await applicationAPI.reviewSubmission(submissionId, { status });
+      if (status === 'approved') {
+        toast.success('Deliverable approved and escrow payout released to worker.');
+      } else {
+        toast.success('Revision requested from worker.');
+      }
+      fetchActiveProjects();
+    } catch {
+      toast.error('Could not review submission');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Briefcase size={24} className="text-primary" />
+            <h1 className="text-2xl font-bold">Active Projects & Work Oversight</h1>
+          </div>
+          <p className="text-sm text-muted-foreground mt-1">
+            Monitor tasks in progress, review submitted deliverables, and release escrow payouts upon completion.
+          </p>
+        </div>
+
+        <Link to="/employer/post-job">
+          <Button size="sm">Post New Job</Button>
+        </Link>
+      </div>
+
+      {activeJobs.length === 0 ? (
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+            <Briefcase size={48} className="opacity-20 mb-3" />
+            <p className="font-semibold text-foreground text-lg">No active projects currently</p>
+            <p className="text-xs text-muted-foreground max-w-md mt-1 mb-6">
+              When you hire workers for your posted jobs, their work progress and submissions will appear here.
+            </p>
+            <Link to="/employer/post-job">
+              <Button size="sm">Post a Job</Button>
+            </Link>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          {activeJobs.map((job) => {
+            const subs = selectedJobSubmissions[job._id] || [];
+            return (
+              <Card key={job._id} className="border-border bg-card overflow-hidden">
+                <CardHeader className="bg-secondary/20 pb-4 border-b border-border/60">
+                  <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <CardTitle className="text-lg font-bold text-foreground">
+                          {job.title}
+                        </CardTitle>
+                        <Badge
+                          variant={job.status === 'in-progress' ? 'default' : 'secondary'}
+                          className="capitalize text-xs"
+                        >
+                          {job.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Budget: ₹{job.budget?.toLocaleString()} • Duration: {job.duration} • Hired: {job.hiredCount || 0}/{job.workersNeeded || 1}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate('/employer/chat')}
+                        className="text-xs gap-1.5"
+                      >
+                        <MessageSquare size={13} /> Chat Room
+                      </Button>
+                      <Link to={`/employer/my-jobs`}>
+                        <Button size="sm" variant="secondary" className="text-xs">
+                          Manage Job
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-5 space-y-4">
+                  <div>
+                    <span className="text-xs font-semibold text-muted-foreground block mb-2">
+                      Deliverables Submitted by Workers ({subs.length}):
+                    </span>
+
+                    {subs.length === 0 ? (
+                      <div className="p-4 rounded-lg bg-secondary/10 border border-border/40 text-xs text-muted-foreground flex items-center gap-2">
+                        <Clock size={14} className="text-amber-400" />
+                        <span>
+                          {(job.hiredCount || 0) === 0
+                            ? 'Open job: awaiting applicant selection before work begins.'
+                            : 'Worker is actively executing deliverables. No submissions yet.'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {subs.map((sub) => (
+                          <div
+                            key={sub._id}
+                            className="p-4 rounded-xl bg-secondary/20 border border-border/70 space-y-3 text-xs"
+                          >
+                            <div className="flex justify-between items-start gap-2">
+                              <div>
+                                <span className="font-bold text-foreground text-sm block">
+                                  {sub.workerId?.name}
+                                </span>
+                                <span className="text-[11px] text-muted-foreground">
+                                  Submitted on {new Date(sub.submittedAt).toLocaleDateString()}
+                                </span>
+                              </div>
+
+                              <Badge
+                                className={
+                                  sub.status === 'approved'
+                                    ? 'bg-emerald-500/20 text-emerald-400 border-0'
+                                    : sub.status === 'revision-requested'
+                                    ? 'bg-orange-500/20 text-orange-400 border-0'
+                                    : sub.status === 'rejected'
+                                    ? 'bg-rose-500/20 text-rose-400 border-0'
+                                    : 'bg-amber-500/20 text-amber-400 border-0'
+                                }
+                              >
+                                {sub.status === 'approved'
+                                  ? 'Approved & Escrow Released'
+                                  : sub.status === 'revision-requested'
+                                  ? 'Revision Requested'
+                                  : sub.status === 'rejected'
+                                  ? 'Rejected'
+                                  : 'Pending Review'}
+                              </Badge>
+                            </div>
+
+                            <p className="text-foreground leading-relaxed bg-background/50 p-2.5 rounded-lg border border-border/40">
+                              "{sub.description}"
+                            </p>
+
+                            {/* Deliverable links & video */}
+                            <div className="space-y-2 pt-1">
+                              {sub.deliverables?.filter((d) => d.type === 'video' && typeof d.url === 'string' && d.url.startsWith('data:video/webm')).map((d, vi) => (
+                                <video
+                                  key={`vid-${vi}`}
+                                  src={d.url}
+                                  controls
+                                  className="w-full max-h-48 rounded-lg bg-black object-contain border border-border"
+                                />
+                              ))}
+                              <div className="flex flex-wrap gap-2">
+                                {sub.deliverables?.filter((d) => !(d.type === 'video' && typeof d.url === 'string' && d.url.startsWith('data:video/webm'))).map((d, di) => {
+                                  const href = safeUrl(d.url);
+                                  return href ? (
+                                    <a
+                                      key={di}
+                                      href={href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-colors"
+                                    >
+                                      {d.type === 'video' ? <Video size={13} /> : <ExternalLink size={13} />}
+                                      <span>{d.label || d.url}</span>
+                                    </a>
+                                  ) : (
+                                    <span key={di} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-muted-foreground border border-border text-xs">
+                                      {d.label || d.url}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Action Buttons */}
+                            {sub.status === 'pending' && (
+                              <div className="flex justify-end gap-2 pt-2 border-t border-border/40">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleReviewSubmission(sub._id, 'revision-requested', job._id)}
+                                  className="text-xs"
+                                >
+                                  Request Revision
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleReviewSubmission(sub._id, 'approved', job._id)}
+                                  className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs gap-1.5"
+                                >
+                                  <CheckCircle2 size={13} /> Approve & Release Escrow
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

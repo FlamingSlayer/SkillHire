@@ -1,0 +1,401 @@
+import { useState, useEffect } from 'react';
+import { applicationAPI, jobAPI, workerAPI } from '@/services/api';
+import { safeUrl } from '@/lib/utils';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  Users, CheckCircle, XCircle, Star, Target,
+  GitPullRequest, Video, ShieldCheck, CheckCircle2,
+  ExternalLink, Sparkles, AlertCircle
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+
+export function EmployerApplicationsPage() {
+  const [jobs, setJobs] = useState([]);
+  const [selectedJobId, setSelectedJobId] = useState('');
+  const [applications, setApplications] = useState([]);
+  const [submissions, setSubmissions] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    jobAPI.getMyJobs()
+      .then((res) => {
+        const jobList = res.data.data.jobs || [];
+        setJobs(jobList);
+        if (jobList.length > 0) {
+          setSelectedJobId(jobList[0]._id);
+        }
+      })
+      .catch(() => toast.error('Failed to load your jobs'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (selectedJobId) {
+      fetchJobDetails(selectedJobId);
+    }
+  }, [selectedJobId]);
+
+  const fetchJobDetails = async (jobId) => {
+    try {
+      const [appRes, subRes] = await Promise.all([
+        applicationAPI.getJobApplications(jobId),
+        applicationAPI.getJobSubmissions(jobId),
+      ]);
+      setApplications(appRes.data.data.applications || []);
+      setSubmissions(subRes.data.data.submissions || []);
+    } catch (err) {
+      // quiet catch
+    }
+  };
+
+  const handleUpdateStatus = async (appId, status) => {
+    try {
+      await applicationAPI.updateStatus(appId, status);
+      toast.success(`Application marked as ${status}`);
+      fetchJobDetails(selectedJobId);
+    } catch (error) {
+      toast.error('Failed to update status');
+    }
+  };
+
+  const handleReviewSubmission = async (submissionId, status) => {
+    try {
+      await applicationAPI.reviewSubmission(submissionId, { status });
+      if (status === 'approved') {
+        toast.success('Deliverable approved. Escrow payment released to worker.');
+      } else {
+        toast.success('Revision requested from worker.');
+      }
+      fetchJobDetails(selectedJobId);
+    } catch (err) {
+      toast.error('Could not review submission');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold">Manage Job Applications & Work Deliverables</h1>
+        <p className="text-sm text-muted-foreground">Review applicants, inspect automated GitHub PR code quality, and release escrow payouts</p>
+      </div>
+
+      {jobs.length > 0 ? (
+        <>
+          <div className="w-full max-w-xs">
+            <label className="text-xs font-medium mb-1 block text-muted-foreground">Select Job</label>
+            <select
+              className="flex h-10 w-full rounded-md border border-input bg-background/50 px-3 py-2 text-sm"
+              value={selectedJobId}
+              onChange={(e) => setSelectedJobId(e.target.value)}
+            >
+              {jobs.map((j) => (
+                <option key={j._id} value={j._id}>{j.title}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Submitted Deliverables & Automated PR Review Section */}
+          {submissions.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400">
+                  <ShieldCheck size={18} />
+                </span>
+                <div>
+                  <h2 className="text-lg font-bold text-foreground">
+                    Work Deliverables & Automated Code Quality Inspection
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Inspect code health, test coverage, and demo screencasts before releasing escrow.
+                  </p>
+                </div>
+              </div>
+
+              {submissions.map((sub) => {
+                const report = sub.codeQualityReport;
+                const videoDeliverable = sub.deliverables?.find((d) => d.type === 'video');
+                const linkDeliverables = sub.deliverables?.filter((d) => d.type !== 'video');
+
+                return (
+                  <Card key={sub._id} className="border-emerald-500/30 bg-card overflow-hidden shadow-sm">
+                    <CardHeader className="bg-emerald-500/5 pb-3 border-b border-border">
+                      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                        <div>
+                          <CardTitle className="text-base font-semibold flex items-center gap-2">
+                            <span>Deliverable from {sub.workerId?.name}</span>
+                            <Badge variant="outline" className={`capitalize text-xs
+                              ${sub.status === 'approved' ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' :
+                                sub.status === 'revision-requested' ? 'text-orange-400 border-orange-500/30 bg-orange-500/10' :
+                                sub.status === 'rejected' ? 'text-rose-400 border-rose-500/30 bg-rose-500/10' :
+                                'text-amber-400 border-amber-500/30 bg-amber-500/10'}`}>
+                              {sub.status === 'approved' ? 'Approved & Escrow Released' :
+                               sub.status === 'revision-requested' ? 'Revision Requested' :
+                               sub.status === 'rejected' ? 'Rejected' :
+                               'Pending Review'}
+                            </Badge>
+                          </CardTitle>
+                          <p className="text-xs text-muted-foreground">
+                            Submitted on {new Date(sub.submittedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+
+                        {report && report.grade !== 'N/A' && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground">Code Quality:</span>
+                            <Badge className="bg-emerald-500 text-black font-bold text-xs px-2.5">
+                              Grade {report.grade} ({report.score}%)
+                            </Badge>
+                          </div>
+                        )}
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="p-5 space-y-4 text-xs">
+                      {/* Description */}
+                      <div>
+                        <span className="font-semibold text-muted-foreground block mb-1">Worker Summary:</span>
+                        <p className="text-foreground text-sm bg-secondary/30 p-3 rounded-lg border border-border/50">
+                          {sub.description}
+                        </p>
+                      </div>
+
+                      {/* Video Screencast Demo */}
+                      {videoDeliverable && (
+                        <div className="p-3.5 rounded-xl border border-border bg-black/40 space-y-2">
+                          <span className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
+                            <Video size={14} className="text-primary" /> Loom-Style Video Screen Demo:
+                          </span>
+                          <video
+                            src={videoDeliverable.url}
+                            controls
+                            className="w-full max-h-56 rounded-lg bg-black object-contain"
+                          />
+                        </div>
+                      )}
+
+                      {/* Automated PR Inspection Report */}
+                      {report && report.checks?.length > 0 && (
+                        <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 space-y-2">
+                          <div className="flex items-center gap-2 text-emerald-400 font-semibold text-xs">
+                            <GitPullRequest size={15} />
+                            <span>Automated Pull Request Health Inspection</span>
+                          </div>
+                          <p className="text-muted-foreground text-[11px]">{report.summary}</p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            {report.checks.map((chk, i) => (
+                              <div key={i} className="flex items-center gap-2 text-[11px] p-2 rounded bg-card/60 border border-border/40">
+                                <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+                                <span className="font-medium text-foreground">{chk.name}:</span>
+                                <span className="text-muted-foreground truncate">{chk.details}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Links */}
+                      {linkDeliverables?.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <span className="text-muted-foreground">Deliverable Links:</span>
+                          {linkDeliverables.map((d, i) => {
+                            const href = safeUrl(d.url);
+                            return href ? (
+                              <a
+                                key={i}
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-primary hover:underline font-medium text-xs bg-secondary/50 px-2.5 py-1 rounded border border-border"
+                              >
+                                {d.label || d.url} <ExternalLink size={11} />
+                              </a>
+                            ) : (
+                              <span key={i} className="text-xs text-muted-foreground px-2 py-1 border border-border rounded">
+                                {d.label || d.url}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Review Buttons */}
+                      {sub.status === 'pending' && (
+                        <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleReviewSubmission(sub._id, 'revision-requested')}
+                            className="text-xs border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
+                          >
+                            Request Revision
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => handleReviewSubmission(sub._id, 'approved')}
+                            className="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold gap-1.5 shadow-md shadow-emerald-950/20"
+                          >
+                            <CheckCircle size={13} />
+                            Approve Work & Release Escrow Payout
+                          </Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Applications Candidates List */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+              Candidate Applicants ({applications.length})
+            </h3>
+            {applications.map((app) => (
+              <Card key={app._id} className="hover:border-primary/30 transition-all border-border bg-card">
+                <CardContent className="p-5 flex flex-col md:flex-row justify-between md:items-center gap-4">
+                  <div className="flex items-center gap-4">
+                    <Avatar className="h-12 w-12 border border-primary/30">
+                      <AvatarFallback>{app.workerId?.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-lg">{app.workerId?.name}</h3>
+                        <Badge variant="success" className="font-bold text-xs bg-emerald-500/20 text-emerald-400 border-0">
+                          <Target size={10} className="mr-1" /> {Math.round(app.matchScore || 0)}% Match
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{app.workerId?.location || 'Remote Worker'}</p>
+                      {app.coverNote && (
+                        <p className="text-xs text-muted-foreground italic mt-1">"{app.coverNote}"</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {app.status === 'selected' ? (
+                      <Badge className="bg-emerald-500/20 text-emerald-400 border-0 px-3 py-1">Hired / Selected</Badge>
+                    ) : app.status === 'rejected' ? (
+                      <Badge variant="destructive" className="px-3 py-1">Rejected</Badge>
+                    ) : (
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => handleUpdateStatus(app._id, 'rejected')}>
+                          <XCircle size={14} className="mr-1" /> Reject
+                        </Button>
+                        <Button size="sm" onClick={() => handleUpdateStatus(app._id, 'selected')}>
+                          <CheckCircle size={14} className="mr-1" /> Hire Worker
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+
+            {applications.length === 0 && (
+              <Card className="p-8 text-center border-border bg-card">
+                <Users size={40} className="mx-auto text-muted-foreground mb-3" />
+                <p className="text-muted-foreground text-sm">No applications for this job yet.</p>
+              </Card>
+            )}
+          </div>
+        </>
+      ) : (
+        <Card className="p-8 text-center border-border bg-card">
+          <p className="text-muted-foreground">Post a job first to receive applications.</p>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+export function RecommendedWorkersPage() {
+  const [workers, setWorkers] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    workerAPI.searchWorkers()
+      .then((res) => {
+        setWorkers(res.data.data.workers || []);
+      })
+      .catch(() => toast.error('Failed to load workers'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Find & Discover Workers</h1>
+        <p className="text-sm text-muted-foreground">Browse verified tech workers ranked by skills, reputation, and reliability</p>
+      </div>
+
+      {workers.length === 0 ? (
+        <Card className="p-8 text-center border-border bg-card">
+          <Users size={40} className="mx-auto text-muted-foreground mb-3" />
+          <p className="text-muted-foreground text-sm">No workers found.</p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {workers.map((item) => {
+            const u = item.user || {};
+            const p = item.profile || {};
+            const workerSkills = item.skills || [];
+            return (
+              <Card key={u._id || p._id} className="hover:border-primary/30 transition-all border-border bg-card">
+                <CardHeader className="flex flex-row items-center gap-4 pb-2">
+                  <Avatar className="h-12 w-12 border border-primary/30">
+                    <AvatarFallback>{u.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <CardTitle className="text-base">{u.name || 'Worker'}</CardTitle>
+                    <p className="text-xs text-muted-foreground capitalize">
+                      {p.preferredWorkType || 'remote'} • {p.availability || 'available'}
+                    </p>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-1 text-amber-400 font-bold">
+                      <Star size={13} fill="currentColor" /> {p.overallRating ? Number(p.overallRating).toFixed(1) : '0.0'}
+                    </span>
+                    <span className="text-muted-foreground">{p.totalJobsCompleted || 0} jobs completed</span>
+                    <Badge variant="outline" className="text-xs">{p.reliabilityScore || 0}% Reliability</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{p.bio || 'Tech specialist available for short-term tasks.'}</p>
+                  {workerSkills.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {workerSkills.slice(0, 4).map((ws, idx) => (
+                        <Badge key={idx} variant="secondary" className="text-[10px]">
+                          {ws.skillId?.name || 'Skill'}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,89 @@
+const mongoose = require('mongoose');
+
+const workerProfileSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      unique: true,
+    },
+    bio: {
+      type: String,
+      maxlength: [500, 'Bio cannot exceed 500 characters'],
+      default: '',
+    },
+    availability: {
+      type: String,
+      enum: ['available', 'busy', 'unavailable'],
+      default: 'available',
+    },
+    preferredWorkType: {
+      type: String,
+      enum: ['remote', 'onsite', 'hybrid'],
+      default: 'remote',
+    },
+    preferredHours: {
+      type: String,
+      default: '',
+    },
+    portfolioLinks: [{ type: String }],
+    githubUrl: { type: String, default: '' },
+    linkedinUrl: { type: String, default: '' },
+
+    // Privacy settings
+    showEmail: { type: Boolean, default: false },
+    showPhone: { type: Boolean, default: false },
+    showLocation: { type: Boolean, default: true },
+
+    // Computed reputation metrics (updated after each feedback)
+    overallRating: { type: Number, default: 0, min: 0, max: 5 },
+    totalJobsCompleted: { type: Number, default: 0 },
+    totalJobsAccepted: { type: Number, default: 0 },
+    completionRate: { type: Number, default: 0 },
+    onTimeRate: { type: Number, default: 0 },
+    technicalScore: { type: Number, default: 0, min: 0, max: 5 },
+    communicationScore: { type: Number, default: 0, min: 0, max: 5 },
+    qualityScore: { type: Number, default: 0, min: 0, max: 5 },
+    timelinessScore: { type: Number, default: 0, min: 0, max: 5 },
+    reliabilityScore: { type: Number, default: 0, min: 0, max: 100 },
+    profileCompleteness: { type: Number, default: 0, min: 0, max: 100 },
+
+    // Financial Wallet & Escrow
+    walletBalance: { type: Number, default: 0, min: 0 },
+    escrowHeld: { type: Number, default: 0, min: 0 },
+
+    // GitHub Deep-Sync & Verifiable Proof of Work
+    githubStats: {
+      username: { type: String, default: '' },
+      publicRepos: { type: Number, default: 0 },
+      totalStars: { type: Number, default: 0 },
+      topLanguages: [{ type: String }],
+      verificationHash: { type: String, default: '' },
+      syncedAt: { type: Date },
+      isVerified: { type: Boolean, default: false },
+    },
+
+    // Cryptographic Ownership Challenge (Prevents claiming someone else's GitHub)
+    githubVerification: {
+      challengeCode: { type: String, default: '' },
+      targetUsername: { type: String, default: '' },
+      expiresAt: { type: Date },
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+  }
+);
+
+// Virtual for user details
+workerProfileSchema.virtual('user', {
+  ref: 'User',
+  localField: 'userId',
+  foreignField: '_id',
+  justOne: true,
+});
+
+module.exports = mongoose.model('WorkerProfile', workerProfileSchema);

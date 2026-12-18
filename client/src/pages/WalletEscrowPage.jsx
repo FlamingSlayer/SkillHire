@@ -1,0 +1,244 @@
+import { useState, useEffect } from 'react';
+import { escrowAPI } from '@/services/api';
+import { useAuth } from '@/context/AuthContext';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Wallet, Shield, ArrowUpRight, ArrowDownLeft, Clock,
+  CheckCircle, AlertCircle, RefreshCw, Lock, DollarSign
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import ConfirmDialog from '@/components/common/ConfirmDialog';
+
+export default function WalletEscrowPage() {
+  const { user } = useAuth();
+  const [data, setData] = useState({
+    walletBalance: 0,
+    escrowHeld: 0,
+    transactions: [],
+    currency: '₹',
+  });
+  const [loading, setLoading] = useState(true);
+  const [confirmReleaseJobId, setConfirmReleaseJobId] = useState(null);
+  const [releasing, setReleasing] = useState(false);
+
+  useEffect(() => {
+    fetchWallet();
+  }, []);
+
+  const fetchWallet = async () => {
+    try {
+      setLoading(true);
+      const res = await escrowAPI.getWallet();
+      setData(res.data.data);
+    } catch (err) {
+      toast.error('Failed to load wallet data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleManualRelease = async (jobId) => {
+    if (!jobId) return;
+    setReleasing(true);
+    try {
+      await escrowAPI.release(jobId);
+      toast.success('Funds released to worker.');
+      setConfirmReleaseJobId(null);
+      fetchWallet();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not release escrow');
+    } finally {
+      setReleasing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="p-6 rounded-md border border-border bg-card">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <Badge variant="default">Escrow Protection</Badge>
+              <Badge variant="success">48h Release Window</Badge>
+              <span className="font-mono text-xs text-muted-foreground">Last updated: December 15, 2026</span>
+            </div>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
+              Escrow & Wallet Ledger
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+              Contract payments lock in escrow upon assignment and release to the specialist once deliverables are approved.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchWallet}
+            className="self-start md:self-center gap-2"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            Refresh Ledger
+          </Button>
+        </div>
+      </div>
+
+      {/* Financial Metrics Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <Card className="border-border bg-card">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {user?.role === 'worker' ? 'Available Withdrawable Balance' : 'Employer Operating Balance'}
+            </span>
+            <Wallet className="h-4 w-4 text-emerald-400" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-extrabold text-foreground">
+              {data.currency}{data.walletBalance.toLocaleString()}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+              <CheckCircle size={12} className="text-emerald-400" />
+              Verified & cleared funds
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border bg-card">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Funds Locked in Smart Escrow
+            </span>
+            <Lock className="h-4 w-4 text-amber-400" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-extrabold text-amber-400">
+              {data.currency}{data.escrowHeld.toLocaleString()}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+              <Clock size={12} className="text-amber-400" />
+              Released upon deliverable approval
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border bg-card sm:col-span-2 lg:col-span-1">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Protection Status
+            </span>
+            <Shield className="h-4 w-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-lg font-bold text-foreground flex items-center gap-2">
+              <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+              100% Escrow Protected
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Double-sided protection against non-payment & unfulfilled tasks
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Transactions & Escrow Contracts Table */}
+      <Card className="border-border bg-card">
+        <CardHeader className="border-b border-border/50 pb-4">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <span>Escrow Contracts & Transaction Ledger</span>
+            <Badge variant="outline" className="text-xs font-normal">
+              {data.transactions.length} records
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-4">
+          {loading ? (
+            <div className="py-12 text-center">
+              <div className="h-6 w-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin mx-auto" />
+            </div>
+          ) : data.transactions.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground space-y-2">
+              <Shield className="mx-auto h-8 w-8 text-muted-foreground/40" />
+              <p className="text-sm">No escrow transactions found yet.</p>
+              <p className="text-xs text-muted-foreground/70">
+                When jobs are assigned or flash tasks claimed, transactions appear here automatically.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="pb-3 font-medium">Job / Task Title</th>
+                    <th className="pb-3 font-medium">
+                      {user?.role === 'worker' ? 'Employer' : 'Worker'}
+                    </th>
+                    <th className="pb-3 font-medium">Amount</th>
+                    <th className="pb-3 font-medium">Escrow Status</th>
+                    <th className="pb-3 font-medium">Date</th>
+                    {user?.role === 'employer' && <th className="pb-3 font-medium">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {data.transactions.map((tx) => (
+                    <tr key={tx._id} className="hover:bg-secondary/30 transition-colors">
+                      <td className="py-3 font-medium text-foreground max-w-xs truncate">
+                        {tx.jobId?.title || 'Micro Task Assignment'}
+                      </td>
+                      <td className="py-3 text-muted-foreground">
+                        {user?.role === 'worker' ? tx.employerId?.name : tx.workerId?.name}
+                      </td>
+                      <td className="py-3 font-bold text-foreground">
+                        {tx.currency || '₹'}{tx.amount}
+                      </td>
+                      <td className="py-3">
+                        <Badge
+                          variant="outline"
+                          className={`capitalize text-[11px]
+                            ${tx.status === 'held' ? 'text-amber-400 border-amber-500/30 bg-amber-500/10' :
+                              tx.status === 'released' ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' :
+                              tx.status === 'disputed' ? 'text-rose-400 border-rose-500/30 bg-rose-500/10' :
+                              'text-muted-foreground'}`}
+                        >
+                          {tx.status === 'held' ? 'Locked in Escrow' :
+                           tx.status === 'released' ? 'Released to Worker' :
+                           tx.status === 'disputed' ? 'Disputed' : tx.status}
+                        </Badge>
+                      </td>
+                      <td className="py-3 text-muted-foreground">
+                        {new Date(tx.createdAt).toLocaleDateString()}
+                      </td>
+                      {user?.role === 'employer' && (
+                        <td className="py-3">
+                          {tx.status === 'held' && tx.jobId?._id && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setConfirmReleaseJobId(tx.jobId._id)}
+                              className="h-7 text-xs"
+                            >
+                              Release Payout
+                            </Button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      <ConfirmDialog
+        open={!!confirmReleaseJobId}
+        onOpenChange={(open) => { if (!open) setConfirmReleaseJobId(null); }}
+        title="Release escrow payout?"
+        description="This immediately transfers the locked escrow funds to the worker's wallet balance and cannot be reversed."
+        confirmText="Release Payout"
+        loading={releasing}
+        onConfirm={() => handleManualRelease(confirmReleaseJobId)}
+      />
+    </div>
+  );
+}

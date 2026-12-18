@@ -1,0 +1,480 @@
+const Job = require('../models/Job');
+const Application = require('../models/Application');
+const JobAssignment = require('../models/JobAssignment');
+const Skill = require('../models/Skill');
+const EmployerProfile = require('../models/EmployerProfile');
+const { asyncHandler, apiResponse, paginate, escapeRegex } = require('../utils/helpers');
+const { getRecommendedJobsForWorker } = require('../services/matching.service');
+const { createNotification } = require('../services/notification.service');
+const { holdEscrow, refundEscrow } = require('../services/escrow.service');
+
+// Employer: Post a job
+const createJob = asyncHandler(async (req, res) => {
+  const {
+    title, description, requiredSkills, category, type,
+    workType, location, budget, duration, estimatedHours,
+    deadline, workersNeeded, visibility, assessmentId,
+  } = req.body;
+
+  if (!title || typeof title !== 'string' || !description || typeof description !== 'string') {
+    return apiResponse(res, 400, false, 'Job title and description are required');
+  }
+  const numericBudget = Number(budget);
+  if (!Number.isFinite(numericBudget) || numericBudget <= 0) {
+    return apiResponse(res, 400, false, 'Valid positive budget is required');
+  }
+
+  const jobData = {
+    employerId: req.user._id,
+    title: title.trim(),
+    description: description.trim(),
+    requiredSkills: Array.isArray(requiredSkills) ? requiredSkills : [],
+    ...(category && { category }),
+    ...(type && { type }),
+    ...(workType && { workType }),
+    ...(location !== undefined && { location }),
+    budget: numericBudget,
+    ...(duration && { duration }),
+    ...(estimatedHours !== undefined && { estimatedHours: Math.max(0, Number(estimatedHours) || 0) }),
+    ...(deadline && { deadline }),
+    ...(workersNeeded !== undefined && { workersNeeded: Math.max(1, parseInt(workersNeeded, 10) || 1) }),
+    ...(visibility && { visibility }),
+    ...(assessmentId && { assessmentId }),
+  };
+  const job = await Job.create(jobData);
+
+  // Update employer stats
+  await EmployerProfile.findOneAndUpdate(
+    { userId: req.user._id },
+    { $inc: { totalJobsPosted: 1 } }
+  );
+
+  apiResponse(res, 201, true, 'Job posted successfully', { job });
+});
+
+// Browse/search jobs
+const getJobs = asyncHandler(async (req, res) => {
+  const { skill, type, minBudget, maxBudget, workType, location, status, search, page, limit, sort } = req.query;
+  const { skip, limit: lim } = paginate(page, limit);
+
+  let query = { status: status || 'open', visibility: 'public' };
+
+  if (skill && typeof skill === 'string') {
+    const mongoose = require('mongoose');
+    if (mongoose.Types.ObjectId.isValid(skill)) {
+      query['requiredSkills.skillId'] = skill;
+    } else {
+      const escaped = escapeRegex(skill);
+      const matchingSkills = await Skill.find({ name: { $regex: escaped, $options: 'i' } }).select('_id');
+      query['requiredSkills.skillId'] = { $in: matchingSkills.map((s) => s._id) };
+    }
+  }
+  if (type && typeof type === 'string') query.type = type;
+  if (workType && typeof workType === 'string') query.workType = workType;
+  if (location && typeof location === 'string') {
+    query.location = { $regex: escapeRegex(location), $options: 'i' };
+  }
+  const minB = minBudget !== undefined ? Number(minBudget) : NaN;
+  const maxB = maxBudget !== undefined ? Number(maxBudget) : NaN;
+  if (Number.isFinite(minB) || Number.isFinite(maxB)) {
+    query.budget = {};
+    if (Number.isFinite(minB)) query.budget.$gte = minB;
+    if (Number.isFinite(maxB)) query.budget.$lte = maxB;
+  }
+  if (search && typeof search === 'string') {
+    const safeSearch = escapeRegex(search);
+    if (safeSearch) {
+      query.$or = [
+        { title: { $regex: safeSearch, $options: 'i' } },
+        { description: { $regex: safeSearch, $options: 'i' } },
+      ];
+    }
+  }
+
+  let sortObj = { createdAt: -1 };
+  if (sort === 'budget-high') sortObj = { budget: -1 };
+  if (sort === 'budget-low') sortObj = { budget: 1 };
+  if (sort === 'deadline') sortObj = { deadline: 1 };
+
+  const jobs = await Job.find(query)
+    .populate('requiredSkills.skillId')
+    .populate('employerId', 'name avatar')
+    .sort(sortObj)
+    .skip(skip)
+    .limit(lim);
+
+  const total = await Job.countDocuments(query);
+
+  // If worker, add match scores
+  let enrichedJobs = jobs;
+  if (req.user.role === 'worker') {
+    const recommended = await getRecommendedJobsForWorker(req.user._id, jobs);
+    const scoreMap = {};
+    recommended.forEach((r) => {
+      scoreMap[r.job._id.toString()] = {
+        totalScore: r.totalScore,
+        breakdown: r.breakdown,
+        matchedSkillCount: r.matchedSkillCount,
+        totalRequiredSkills: r.totalRequiredSkills,
+      };
+    });
+    enrichedJobs = jobs.map((job) => ({
+      ...job.toObject(),
+      matchInfo: scoreMap[job._id.toString()] || { totalScore: 0, breakdown: {} },
+    }));
+    // Sort by match score if worker
+    if (!sort || sort === 'match') {
+      enrichedJobs.sort((a, b) => (b.matchInfo?.totalScore || 0) - (a.matchInfo?.totalScore || 0));
+    }
+  }
+
+  apiResponse(res, 200, true, 'Jobs retrieved', {
+    jobs: enrichedJobs,
+    pagination: { page: parseInt(page) || 1, limit: lim, total, pages: Math.ceil(total / lim) },
+  });
+});
+
+// Get single job details
+const getJobById = asyncHandler(async (req, res) => {
+  const job = await Job.findById(req.params.id)
+    .populate('requiredSkills.skillId')
+    .populate('employerId', 'name avatar location')
+    .populate('assessmentId');
+
+  if (!job) return apiResponse(res, 404, false, 'Job not found');
+
+  let matchInfo = null;
+  let hasApplied = false;
+  if (req.user.role === 'worker') {
+    const { calculateMatchScore } = require('../services/matching.service');
+    matchInfo = await calculateMatchScore(req.user._id, job);
+    const application = await Application.findOne({ jobId: job._id, workerId: req.user._id });
+    hasApplied = !!application;
+  }
+
+  // Get employer profile
+  const employerUserId = job.employerId?._id || job.employerId;
+  const employerProfile = employerUserId
+    ? await EmployerProfile.findOne({ userId: employerUserId })
+    : null;
+
+  apiResponse(res, 200, true, 'Job retrieved', { job, matchInfo, hasApplied, employerProfile });
+});
+
+// Employer: Get my jobs
+const getMyJobs = asyncHandler(async (req, res) => {
+  const { status, page, limit } = req.query;
+  const { skip, limit: lim } = paginate(page, limit);
+
+  let query = { employerId: req.user._id };
+  if (status) query.status = status;
+
+  const jobs = await Job.find(query)
+    .populate('requiredSkills.skillId')
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(lim);
+
+  const total = await Job.countDocuments(query);
+
+  // Get application counts for each job
+  const enrichedJobs = await Promise.all(
+    jobs.map(async (job) => {
+      const applicantCount = await Application.countDocuments({ jobId: job._id });
+      return { ...job.toObject(), applicantCount };
+    })
+  );
+
+  apiResponse(res, 200, true, 'Jobs retrieved', {
+    jobs: enrichedJobs,
+    pagination: { page: parseInt(page) || 1, limit: lim, total, pages: Math.ceil(total / lim) },
+  });
+});
+
+// Employer: Update job
+const updateJob = asyncHandler(async (req, res) => {
+  const job = await Job.findOne({ _id: req.params.id, employerId: req.user._id });
+  if (!job) return apiResponse(res, 404, false, 'Job not found');
+
+  const allowedFields = [
+    'title', 'description', 'requiredSkills', 'category', 'type',
+    'workType', 'location', 'budget', 'duration', 'deadline',
+    'workersNeeded', 'visibility', 'assessmentId',
+  ];
+  allowedFields.forEach((field) => {
+    if (req.body[field] !== undefined) {
+      job[field] = req.body[field];
+    }
+  });
+
+  await job.save();
+  apiResponse(res, 200, true, 'Job updated', { job });
+});
+
+// Employer: Cancel job
+const deleteJob = asyncHandler(async (req, res) => {
+  const job = await Job.findOne({ _id: req.params.id, employerId: req.user._id });
+  if (!job) return apiResponse(res, 404, false, 'Job not found');
+  if (job.status === 'completed') {
+    return apiResponse(res, 400, false, 'Completed jobs cannot be cancelled');
+  }
+
+  job.status = 'cancelled';
+  await job.save();
+
+  try {
+    await refundEscrow(job._id, 'Job cancelled by employer');
+  } catch (escrowErr) {
+    console.warn('Escrow refund note:', escrowErr.message);
+  }
+
+  apiResponse(res, 200, true, 'Job cancelled');
+});
+
+/**
+ * @desc    Employer: Create urgent Flash Task (instant dispatch)
+ * @route   POST /api/jobs/flash
+ * @access  Private (Employer)
+ */
+const createFlashTask = asyncHandler(async (req, res) => {
+  const { title, description, requiredSkills, budget, durationHours = 2, category = 'Development' } = req.body;
+
+  if (!title || typeof title !== 'string' || !description || typeof description !== 'string' || !budget) {
+    return apiResponse(res, 400, false, 'Title, description, and budget are required for Flash Task');
+  }
+  const numericBudget = Number(budget);
+  if (!Number.isFinite(numericBudget) || numericBudget <= 0) {
+    return apiResponse(res, 400, false, 'Flash task budget must be a positive number');
+  }
+
+  const hours = Math.max(1, Math.min(24, parseInt(durationHours) || 2));
+  const deadline = new Date(Date.now() + hours * 3600 * 1000);
+  const expiresAt = new Date(Date.now() + 2 * 3600 * 1000); // Listing stays live for 2 hours
+
+  const job = await Job.create({
+    employerId: req.user._id,
+    title: `⚡ [FLASH] ${title.trim()}`,
+    description: description.trim(),
+    requiredSkills: requiredSkills || [],
+    category,
+    type: 'micro',
+    urgency: 'flash',
+    isFlash: true,
+    duration: `${hours} hours`,
+    durationHours: hours,
+    estimatedHours: hours,
+    budget: Number(budget),
+    deadline,
+    expiresAt,
+    workersNeeded: 1,
+    status: 'open',
+    visibility: 'public',
+  });
+
+  // Increment employer stats
+  await EmployerProfile.findOneAndUpdate(
+    { userId: req.user._id },
+    { $inc: { totalJobsPosted: 1 } },
+    { upsert: true }
+  );
+
+  // Broadcast live flash task over Socket.io if initialized
+  const io = req.app.get('io');
+  if (io) {
+    io.emit('flash-task-created', job);
+  }
+
+  apiResponse(res, 201, true, 'Flash task broadcasted! Available top workers are being alerted.', { job });
+});
+
+/**
+ * @desc    Worker: Instantly claim & accept a Flash Task (Atomic lock to prevent race conditions)
+ * @route   POST /api/jobs/flash/:id/claim
+ * @access  Private (Worker)
+ */
+const claimFlashTask = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const workerId = req.user._id;
+
+  // Atomic update: only one worker can successfully claim the open, non-expired flash task!
+  const job = await Job.findOneAndUpdate(
+    {
+      _id: id,
+      isFlash: true,
+      status: 'open',
+      expiresAt: { $gt: new Date() },
+    },
+    {
+      status: 'in-progress',
+      hiredCount: 1,
+    },
+    { new: true }
+  ).populate('employerId', 'name avatar');
+
+  if (!job) {
+    return apiResponse(res, 409, false, 'Flash task is expired, no longer available, or was already claimed!');
+  }
+
+  // Create active Job Assignment
+  const dueDate = new Date(Date.now() + (job.durationHours || 2) * 3600 * 1000);
+  const assignment = await JobAssignment.create({
+    jobId: job._id,
+    workerId,
+    status: 'in-progress',
+    dueDate,
+  });
+
+  const employerUserId = job.employerId?._id || job.employerId;
+
+  // Automatically secure funds in Escrow
+  if (employerUserId) {
+    try {
+      await holdEscrow(job._id, employerUserId, workerId, job.budget);
+    } catch (escrowErr) {
+      console.warn('Flash task escrow hold note:', escrowErr.message);
+    }
+
+    // Notify employer immediately
+    await createNotification(
+      employerUserId,
+      'flash-task-claimed',
+      '⚡ Flash Task Claimed!',
+      `Worker ${req.user.name} has claimed your Flash Task "${job.title}". Real-time workspace is active!`,
+      'job',
+      job._id
+    );
+  }
+
+  const io = req.app.get('io');
+  if (io) {
+    io.emit('flash-task-claimed', { jobId: job._id });
+  }
+
+  apiResponse(res, 200, true, '⚡ Flash task claimed successfully! You are now assigned to this task.', {
+    job,
+    assignment,
+  });
+});
+
+/**
+ * @desc    Get all active open Flash Tasks
+ * @route   GET /api/jobs/flash/active
+ * @access  Public / Private
+ */
+const getActiveFlashTasks = asyncHandler(async (req, res) => {
+  const flashJobs = await Job.find({
+    isFlash: true,
+    status: 'open',
+    expiresAt: { $gt: new Date() },
+  })
+    .populate('requiredSkills.skillId')
+    .populate('employerId', 'name avatar')
+    .sort({ createdAt: -1 })
+    .limit(20);
+
+  apiResponse(res, 200, true, 'Active flash tasks retrieved', { flashJobs });
+});
+
+/**
+ * @desc    AI Task Scoper & Fair Price Estimator
+ * @route   POST /api/jobs/ai-scope
+ * @access  Private (Employer)
+ */
+const aiScopeJob = asyncHandler(async (req, res) => {
+  const { prompt } = req.body;
+  if (!prompt || typeof prompt !== 'string' || prompt.trim().length < 5) {
+    return apiResponse(res, 400, false, 'Please describe your task in at least a few words');
+  }
+
+  const text = prompt.toLowerCase();
+
+  // Intelligent tech skill identification
+  const skillsMaster = await Skill.find({});
+  const matchedSkills = [];
+
+  skillsMaster.forEach((s) => {
+    const sName = s.name.toLowerCase();
+    if (text.includes(sName) || (sName === 'javascript' && text.includes('js')) || (sName === 'react' && text.includes('reactjs'))) {
+      matchedSkills.push({
+        skillId: s._id,
+        name: s.name,
+        category: s.category,
+        level: text.includes('advanced') || text.includes('expert') ? 'advanced' : 'intermediate',
+      });
+    }
+  });
+
+  // Fallback defaults if no direct skill mentioned
+  if (matchedSkills.length === 0) {
+    const defaultSkill = skillsMaster.find((s) => s.name === 'JavaScript') || skillsMaster[0];
+    if (defaultSkill) {
+      matchedSkills.push({
+        skillId: defaultSkill._id,
+        name: defaultSkill.name,
+        category: defaultSkill.category,
+        level: 'intermediate',
+      });
+    }
+  }
+
+  // Determine complexity
+  const highKeywords = ['fullstack', 'enterprise', 'microservice', 'scalable', 'payment', 'stripe', 'auth', 'security', 'docker', 'ci/cd', 'optimization'];
+  const lowKeywords = ['fix typo', 'small css', 'button', 'text change', 'color', 'simple script', 'minor bug'];
+
+  let complexity = 'medium';
+  if (highKeywords.some((k) => text.includes(k))) complexity = 'high';
+  else if (lowKeywords.some((k) => text.includes(k))) complexity = 'low';
+
+  // Compute realistic estimates
+  let estimatedHours = 4;
+  let minBudget = 2000;
+  let maxBudget = 4000;
+  let recommendedBudget = 2500;
+  let duration = '2 days';
+
+  if (complexity === 'low') {
+    estimatedHours = 2;
+    minBudget = 800;
+    maxBudget = 1800;
+    recommendedBudget = 1200;
+    duration = '1 day';
+  } else if (complexity === 'high') {
+    estimatedHours = 10;
+    minBudget = 5000;
+    maxBudget = 12000;
+    recommendedBudget = 7500;
+    duration = '4 days';
+  }
+
+  // Structured Deliverables Checklist
+  const cleanTitle = prompt.length > 60 ? prompt.substring(0, 57).trim() + '...' : prompt.trim();
+  const deliverables = [
+    `Implementation & Code Cleanliness: Core requirements fulfilled according to specifications.`,
+    `Unit Testing & Verification: Verification that the fix/feature functions without regressions.`,
+    `Documentation / PR Summary: Brief notes or commit message describing how to test and run the deliverable.`,
+  ];
+
+  apiResponse(res, 200, true, 'AI Scope generated successfully', {
+    title: cleanTitle,
+    complexity,
+    estimatedHours,
+    duration,
+    fairBudgetRange: { min: minBudget, max: maxBudget, recommended: recommendedBudget },
+    matchedSkills,
+    deliverables,
+    suggestedCategory: matchedSkills[0]?.category || 'Development',
+  });
+});
+
+module.exports = {
+  createJob,
+  getJobs,
+  getJobById,
+  getMyJobs,
+  updateJob,
+  deleteJob,
+  createFlashTask,
+  claimFlashTask,
+  getActiveFlashTasks,
+  aiScopeJob,
+};

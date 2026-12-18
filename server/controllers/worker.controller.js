@@ -36,23 +36,34 @@ const getMyProfile = asyncHandler(async (req, res) => {
  * @access  Private (Worker)
  */
 const updateProfile = asyncHandler(async (req, res) => {
-  const { bio, availability, preferredWorkType, preferredHours, portfolioLinks, githubUrl, linkedinUrl, name, phone, location } = req.body;
+  const {
+    bio, headline, bannerUrl, hourlyRate, yearsExperience, languages,
+    resumeUrl, resumeName, websiteUrl, experience, education, certifications,
+    availability, preferredWorkType, preferredHours, timezone, weeklyHoursAvailable,
+    portfolioLinks, githubUrl, linkedinUrl, name, phone, location, avatar,
+  } = req.body;
 
+  const isSafeAssetUrl = (u) => !u || u.startsWith('/api/uploads/') || sanitizeHttpUrl(u) !== null;
   const cleanGithub = githubUrl !== undefined ? sanitizeHttpUrl(githubUrl) : undefined;
   const cleanLinkedin = linkedinUrl !== undefined ? sanitizeHttpUrl(linkedinUrl) : undefined;
-  if (cleanGithub === null || cleanLinkedin === null) {
+  const cleanWebsite = websiteUrl !== undefined ? sanitizeHttpUrl(websiteUrl) : undefined;
+  if (cleanGithub === null || cleanLinkedin === null || cleanWebsite === null) {
     return apiResponse(res, 400, false, 'Profile URLs must be valid http:// or https:// links');
+  }
+  if (!isSafeAssetUrl(avatar) || !isSafeAssetUrl(bannerUrl) || !isSafeAssetUrl(resumeUrl)) {
+    return apiResponse(res, 400, false, 'Uploaded media URLs must be valid local uploads or http(s) links');
   }
   const cleanPortfolioLinks = Array.isArray(portfolioLinks)
     ? portfolioLinks.map((u) => sanitizeHttpUrl(u)).filter(Boolean)
     : undefined;
 
-  // Update user fields
-  if (name !== undefined || phone !== undefined || location !== undefined) {
+  // Update user fields (including avatar photo)
+  if (name !== undefined || phone !== undefined || location !== undefined || avatar !== undefined) {
     await User.findByIdAndUpdate(req.user._id, {
       ...(name !== undefined && { name }),
       ...(phone !== undefined && { phone }),
       ...(location !== undefined && { location }),
+      ...(avatar !== undefined && { avatar }),
     });
   }
 
@@ -61,9 +72,22 @@ const updateProfile = asyncHandler(async (req, res) => {
     { userId: req.user._id },
     {
       ...(bio !== undefined && { bio }),
+      ...(headline !== undefined && { headline: String(headline).trim().slice(0, 120) }),
+      ...(bannerUrl !== undefined && { bannerUrl }),
+      ...(hourlyRate !== undefined && { hourlyRate: Math.max(0, Number(hourlyRate) || 0) }),
+      ...(yearsExperience !== undefined && { yearsExperience: Math.max(0, Math.min(60, Number(yearsExperience) || 0)) }),
+      ...(Array.isArray(languages) && { languages: languages.map((l) => String(l).trim()).filter(Boolean).slice(0, 15) }),
+      ...(resumeUrl !== undefined && { resumeUrl }),
+      ...(resumeName !== undefined && { resumeName: String(resumeName).slice(0, 120) }),
+      ...(cleanWebsite !== undefined && { websiteUrl: cleanWebsite }),
+      ...(Array.isArray(experience) && { experience: experience.slice(0, 15) }),
+      ...(Array.isArray(education) && { education: education.slice(0, 10) }),
+      ...(Array.isArray(certifications) && { certifications: certifications.slice(0, 15) }),
       ...(availability && { availability }),
       ...(preferredWorkType && { preferredWorkType }),
       ...(preferredHours !== undefined && { preferredHours }),
+      ...(timezone !== undefined && { timezone: String(timezone).trim().slice(0, 60) }),
+      ...(weeklyHoursAvailable !== undefined && { weeklyHoursAvailable: Math.max(0, Math.min(80, Number(weeklyHoursAvailable) || 0)) }),
       ...(cleanPortfolioLinks && { portfolioLinks: cleanPortfolioLinks }),
       ...(cleanGithub !== undefined && { githubUrl: cleanGithub }),
       ...(cleanLinkedin !== undefined && { linkedinUrl: cleanLinkedin }),

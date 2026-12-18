@@ -37,6 +37,36 @@ const employerProfileSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    bannerUrl: {
+      type: String,
+      default: '',
+    },
+    tagline: {
+      type: String,
+      trim: true,
+      maxlength: [140, 'Tagline cannot exceed 140 characters'],
+      default: '',
+    },
+    foundedYear: {
+      type: Number,
+      default: null,
+    },
+    headquarters: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    linkedinUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    twitterUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    benefits: [{ type: String, trim: true }],
 
     // Computed metrics
     totalJobsPosted: { type: Number, default: 0 },

@@ -10,9 +10,44 @@ const workerProfileSchema = new mongoose.Schema(
     },
     bio: {
       type: String,
-      maxlength: [500, 'Bio cannot exceed 500 characters'],
+      maxlength: [1000, 'Bio cannot exceed 1000 characters'],
       default: '',
     },
+    headline: {
+      type: String,
+      trim: true,
+      maxlength: [120, 'Headline cannot exceed 120 characters'],
+      default: '',
+    },
+    bannerUrl: { type: String, default: '' },
+    hourlyRate: { type: Number, default: 0, min: 0 },
+    yearsExperience: { type: Number, default: 0, min: 0, max: 60 },
+    languages: [{ type: String, trim: true }],
+    resumeUrl: { type: String, default: '' },
+    resumeName: { type: String, default: '' },
+    websiteUrl: { type: String, default: '' },
+    experience: [
+      {
+        title: { type: String, trim: true, default: '' },
+        company: { type: String, trim: true, default: '' },
+        period: { type: String, trim: true, default: '' },
+        description: { type: String, trim: true, default: '' },
+      },
+    ],
+    education: [
+      {
+        degree: { type: String, trim: true, default: '' },
+        institution: { type: String, trim: true, default: '' },
+        year: { type: String, trim: true, default: '' },
+      },
+    ],
+    certifications: [
+      {
+        name: { type: String, trim: true, default: '' },
+        issuer: { type: String, trim: true, default: '' },
+        year: { type: String, trim: true, default: '' },
+      },
+    ],
     availability: {
       type: String,
       enum: ['available', 'busy', 'unavailable'],

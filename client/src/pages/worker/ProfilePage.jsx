@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { workerAPI, endorsementAPI } from '@/services/api';
+import { workerAPI, endorsementAPI, uploadAPI } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { User, MapPin, Mail, Phone, Globe, Github, Linkedin, Star, Award, CheckCircle, Shield, Edit3, Save, Download, ThumbsUp } from 'lucide-react';
+import { User, MapPin, Mail, Phone, Globe, Github, Linkedin, Star, Award, CheckCircle, Shield, Edit3, Save, Download, ThumbsUp, Camera, FileText, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import GithubSyncCard from '@/components/profile/GithubSyncCard';
 
@@ -19,12 +19,42 @@ export default function WorkerProfilePage() {
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [endorsements, setEndorsements] = useState([]);
+  const [uploadingField, setUploadingField] = useState('');
   const [form, setForm] = useState({
-    name: '', bio: '', phone: '', location: '',
+    name: '', bio: '', headline: '', phone: '', location: '',
+    hourlyRate: '', yearsExperience: '', languages: '', websiteUrl: '',
+    avatar: '', bannerUrl: '', resumeUrl: '', resumeName: '',
     availability: 'available', preferredWorkType: 'remote', preferredHours: '',
     githubUrl: '', linkedinUrl: '',
     showEmail: false, showPhone: false, showLocation: true,
   });
+
+  const handleAssetUpload = async (field, file) => {
+    if (!file) return;
+    setUploadingField(field);
+    try {
+      const res = await uploadAPI.uploadFile(file);
+      const uploaded = res.data?.data?.file;
+      if (!uploaded?.url) throw new Error('Upload failed');
+      if (field === 'resume') {
+        setForm((prev) => ({ ...prev, resumeUrl: uploaded.url, resumeName: uploaded.originalName || file.name }));
+        await workerAPI.updateProfile({ resumeUrl: uploaded.url, resumeName: uploaded.originalName || file.name });
+        toast.success('Resume uploaded!');
+      } else {
+        setForm((prev) => ({ ...prev, [field]: uploaded.url }));
+        const updateRes = await workerAPI.updateProfile({ [field]: uploaded.url });
+        if (field === 'avatar' && updateRes.data?.data?.user) {
+          updateUser(updateRes.data.data.user);
+        }
+        toast.success(field === 'avatar' ? 'Profile picture updated!' : 'Cover banner updated!');
+      }
+      fetchProfile();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Upload failed');
+    } finally {
+      setUploadingField('');
+    }
+  };
 
   useEffect(() => {
     fetchProfile();
@@ -94,8 +124,17 @@ export default function WorkerProfilePage() {
       setForm({
         name: data.user?.name || '',
         bio: data.profile?.bio || '',
+        headline: data.profile?.headline || '',
         phone: data.user?.phone || '',
         location: data.user?.location || '',
+        hourlyRate: data.profile?.hourlyRate || '',
+        yearsExperience: data.profile?.yearsExperience || '',
+        languages: Array.isArray(data.profile?.languages) ? data.profile.languages.join(', ') : '',
+        websiteUrl: data.profile?.websiteUrl || '',
+        avatar: data.user?.avatar || '',
+        bannerUrl: data.profile?.bannerUrl || '',
+        resumeUrl: data.profile?.resumeUrl || '',
+        resumeName: data.profile?.resumeName || '',
         availability: data.profile?.availability || 'available',
         preferredWorkType: data.profile?.preferredWorkType || 'remote',
         preferredHours: data.profile?.preferredHours || '',
@@ -116,7 +155,11 @@ export default function WorkerProfilePage() {
     e.preventDefault();
     try {
       const res = await workerAPI.updateProfile({
-        name: form.name, bio: form.bio, phone: form.phone, location: form.location,
+        name: form.name, bio: form.bio, headline: form.headline, phone: form.phone, location: form.location,
+        hourlyRate: Number(form.hourlyRate) || 0,
+        yearsExperience: Number(form.yearsExperience) || 0,
+        languages: form.languages ? form.languages.split(',').map((l) => l.trim()).filter(Boolean) : [],
+        websiteUrl: form.websiteUrl,
         availability: form.availability, preferredWorkType: form.preferredWorkType,
         preferredHours: form.preferredHours, githubUrl: form.githubUrl, linkedinUrl: form.linkedinUrl,
       });
@@ -151,32 +194,98 @@ export default function WorkerProfilePage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <Card className="border-border bg-card">
-        <CardContent className="p-6 md:p-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-20 w-20 border-2 border-primary/30">
-                <AvatarFallback className="text-2xl">{user?.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <div>
-                <div className="flex items-center gap-2">
+      {/* Header Banner with Cover Photo & Avatar Upload */}
+      <Card className="border-border bg-card overflow-hidden">
+        <div
+          className="h-32 sm:h-40 w-full bg-gradient-to-r from-primary/20 via-orange-200/40 to-amber-100/50 dark:from-primary/30 dark:via-orange-950/40 dark:to-background relative bg-cover bg-center"
+          style={p.bannerUrl ? { backgroundImage: `url(${p.bannerUrl})` } : undefined}
+        >
+          <label className="absolute right-3 bottom-3 cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background/90 border border-border text-xs font-medium hover:bg-background shadow-sm">
+            <Camera size={13} />
+            {uploadingField === 'bannerUrl' ? 'Uploading...' : 'Change Cover'}
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                handleAssetUpload('bannerUrl', f);
+              }}
+            />
+          </label>
+        </div>
+        <CardContent className="p-6 md:p-8 pt-0 -mt-12 relative">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+              <div className="relative group shrink-0">
+                <Avatar className="h-24 w-24 border-4 border-card shadow-md bg-card">
+                  {profileData?.user?.avatar || user?.avatar ? (
+                    <AvatarImage src={profileData?.user?.avatar || user?.avatar} alt={user?.name} className="object-cover" />
+                  ) : null}
+                  <AvatarFallback className="text-2xl font-bold">{user?.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <label
+                  title="Upload profile picture"
+                  className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center cursor-pointer shadow border-2 border-card hover:opacity-90"
+                >
+                  <Camera size={14} />
+                  <input
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      handleAssetUpload('avatar', f);
+                    }}
+                  />
+                </label>
+              </div>
+              <div className="pb-1">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-2xl font-bold">{user?.name}</h1>
-                  <Badge variant="outline" className="text-xs border-primary/40 text-primary">Resume-Free Profile</Badge>
+                  {p.hourlyRate > 0 && (
+                    <Badge variant="secondary" className="text-xs font-semibold">₹{Number(p.hourlyRate).toLocaleString()}/hr</Badge>
+                  )}
+                  <Badge variant="outline" className="text-xs border-primary/40 text-primary">Verified Profile</Badge>
                 </div>
+                {p.headline && <p className="text-sm font-medium text-foreground mt-0.5">{p.headline}</p>}
                 <p className="text-sm text-muted-foreground mt-1 max-w-lg">{p.bio || 'No bio added yet.'}</p>
-                <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1"><MapPin size={14} /> {user?.location || 'Remote'}</span>
                   <Badge variant={p.availability === 'available' ? 'success' : 'secondary'} className="capitalize">
                     {p.availability}
                   </Badge>
+                  {p.yearsExperience > 0 && <span>{p.yearsExperience} yrs exp</span>}
                   <span className="capitalize">{p.preferredWorkType} work</span>
+                  {p.resumeUrl && (
+                    <a href={p.resumeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline font-medium">
+                      <FileText size={13} /> {p.resumeName || 'View Resume'}
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
-            <Button onClick={() => setEditing(!editing)} variant={editing ? 'secondary' : 'default'}>
-              {editing ? 'Cancel' : <><Edit3 size={16} className="mr-2" /> Edit Profile</>}
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-border bg-card text-xs font-medium hover:bg-secondary">
+                <Upload size={14} />
+                {uploadingField === 'resume' ? 'Uploading...' : (p.resumeUrl ? 'Update CV' : 'Upload CV')}
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    handleAssetUpload('resume', f);
+                  }}
+                />
+              </label>
+              <Button onClick={() => setEditing(!editing)} variant={editing ? 'secondary' : 'default'}>
+                {editing ? 'Cancel' : <><Edit3 size={16} className="mr-2" /> Edit Profile</>}
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -210,6 +319,31 @@ export default function WorkerProfilePage() {
                   <Label>Preferred Weekly Hours</Label>
                   <Input value={form.preferredHours} onChange={(e) => setForm({ ...form, preferredHours: e.target.value })} placeholder="e.g. 20-30 hrs/week" />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Professional Headline</Label>
+                <Input value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} placeholder="e.g. Full-Stack React & Node.js Engineer" />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label>Hourly Rate (₹/hr)</Label>
+                  <Input type="number" min="0" value={form.hourlyRate} onChange={(e) => setForm({ ...form, hourlyRate: e.target.value })} placeholder="e.g. 800" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Years of Experience</Label>
+                  <Input type="number" min="0" max="60" value={form.yearsExperience} onChange={(e) => setForm({ ...form, yearsExperience: e.target.value })} placeholder="e.g. 3" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Languages (comma-separated)</Label>
+                  <Input value={form.languages} onChange={(e) => setForm({ ...form, languages: e.target.value })} placeholder="English, Hindi" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Personal Website / Portfolio URL</Label>
+                <Input value={form.websiteUrl} onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })} placeholder="https://yourportfolio.dev" />
               </div>
 
               <div className="space-y-2">

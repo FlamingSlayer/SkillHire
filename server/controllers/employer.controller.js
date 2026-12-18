@@ -17,20 +17,31 @@ const getMyProfile = asyncHandler(async (req, res) => {
 });
 
 const updateProfile = asyncHandler(async (req, res) => {
-  const { companyName, description, industry, website, companySize, name, location } = req.body;
+  const {
+    companyName, description, industry, website, companySize, name, location,
+    logo, bannerUrl, tagline, foundedYear, headquarters, linkedinUrl, twitterUrl, benefits,
+  } = req.body;
 
+  const isSafeAssetUrl = (u) => !u || u.startsWith('/api/uploads/') || sanitizeHttpUrl(u) !== null;
   const cleanWebsite = website !== undefined ? sanitizeHttpUrl(website) : undefined;
-  if (cleanWebsite === null) {
-    return apiResponse(res, 400, false, 'Company website must be a valid http:// or https:// URL');
+  const cleanLinkedin = linkedinUrl !== undefined ? sanitizeHttpUrl(linkedinUrl) : undefined;
+  const cleanTwitter = twitterUrl !== undefined ? sanitizeHttpUrl(twitterUrl) : undefined;
+  if (cleanWebsite === null || cleanLinkedin === null || cleanTwitter === null) {
+    return apiResponse(res, 400, false, 'Company URLs must be valid http:// or https:// links');
+  }
+  if (!isSafeAssetUrl(logo) || !isSafeAssetUrl(bannerUrl)) {
+    return apiResponse(res, 400, false, 'Logo and banner must be valid uploads or http(s) URLs');
   }
 
-  if (name !== undefined || location !== undefined) {
+  if (name !== undefined || location !== undefined || logo !== undefined) {
     await User.findByIdAndUpdate(req.user._id, {
       ...(name !== undefined && { name }),
       ...(location !== undefined && { location }),
+      ...(logo !== undefined && { avatar: logo }),
     });
   }
 
+  const parsedYear = foundedYear ? Number(foundedYear) : null;
   const profile = await EmployerProfile.findOneAndUpdate(
     { userId: req.user._id },
     {
@@ -39,6 +50,14 @@ const updateProfile = asyncHandler(async (req, res) => {
       ...(industry !== undefined && { industry }),
       ...(cleanWebsite !== undefined && { website: cleanWebsite }),
       ...(companySize !== undefined && { companySize }),
+      ...(logo !== undefined && { logo }),
+      ...(bannerUrl !== undefined && { bannerUrl }),
+      ...(tagline !== undefined && { tagline: String(tagline).trim().slice(0, 140) }),
+      ...(foundedYear !== undefined && { foundedYear: parsedYear && parsedYear >= 1800 && parsedYear <= 2100 ? parsedYear : null }),
+      ...(headquarters !== undefined && { headquarters: String(headquarters).trim().slice(0, 120) }),
+      ...(cleanLinkedin !== undefined && { linkedinUrl: cleanLinkedin }),
+      ...(cleanTwitter !== undefined && { twitterUrl: cleanTwitter }),
+      ...(Array.isArray(benefits) && { benefits: benefits.map((b) => String(b).trim()).filter(Boolean).slice(0, 20) }),
     },
     { returnDocument: 'after', runValidators: true, upsert: true }
   );

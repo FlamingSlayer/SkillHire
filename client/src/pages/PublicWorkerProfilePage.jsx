@@ -6,7 +6,7 @@ import { safeUrl, downloadIcsInvite } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import BrandMark from '@/components/BrandMark';
 import {
   ArrowLeft, MapPin, Star, CheckCircle2, Github, Linkedin,
@@ -141,16 +141,26 @@ export default function PublicWorkerProfilePage() {
           <ArrowLeft size={14} /> Back
         </Button>
 
-        {/* Hero Summary */}
-        <Card className="border-border bg-card">
+        {/* Hero Summary with Cover Banner & Avatar */}
+        <Card className="border-border bg-card overflow-hidden">
+          {profile?.bannerUrl && (
+            <div
+              className="h-32 sm:h-40 w-full bg-cover bg-center border-b border-border"
+              style={{ backgroundImage: `url(${profile.bannerUrl})` }}
+            />
+          )}
           <CardContent className="p-6 flex flex-col md:flex-row justify-between items-start gap-6">
             <div className="flex items-start gap-4">
               <Avatar className="h-20 w-20 border-2 border-primary/30 shrink-0">
+                {user.avatar && <AvatarImage src={user.avatar} alt={user.name} className="object-cover" />}
                 <AvatarFallback className="text-2xl">{user.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
               </Avatar>
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="font-display text-2xl font-bold">{user.name}</h1>
+                  {profile?.hourlyRate > 0 && (
+                    <Badge variant="secondary" className="text-xs font-semibold">₹{Number(profile.hourlyRate).toLocaleString()}/hr</Badge>
+                  )}
                   <Badge variant={profile?.availability === 'available' ? 'success' : 'secondary'} className="capitalize">
                     {profile?.availability || 'available'}
                   </Badge>
@@ -160,6 +170,7 @@ export default function PublicWorkerProfilePage() {
                     </Badge>
                   )}
                 </div>
+                {profile?.headline && <p className="text-sm font-medium text-foreground">{profile.headline}</p>}
                 <p className="text-sm text-muted-foreground max-w-xl">
                   {profile?.bio || 'Verified technical specialist on SkillHire.'}
                 </p>
@@ -172,6 +183,13 @@ export default function PublicWorkerProfilePage() {
                   </span>
                   <span>{profile?.totalJobsCompleted || 0} completed jobs</span>
                   <span>{profile?.reliabilityScore || 0}% reliability</span>
+                  {profile?.yearsExperience > 0 && <span>{profile.yearsExperience} yrs exp</span>}
+                  {profile?.languages?.length > 0 && <span>{profile.languages.join(', ')}</span>}
+                  {profile?.resumeUrl && (
+                    <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">
+                      Download CV
+                    </a>
+                  )}
                   {ghLink && (
                     <a href={ghLink} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
                       <Github size={13} /> GitHub

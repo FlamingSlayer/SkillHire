@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { employerAPI } from '@/services/api';
+import { employerAPI, uploadAPI } from '@/services/api';
 import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Building2, Globe, MapPin, Mail, Phone, Briefcase,
-  CheckCircle, Star, Edit3, Save, ShieldCheck, Wallet, ArrowRight
+  CheckCircle, Star, Edit3, Save, ShieldCheck, Wallet, ArrowRight, Camera, ExternalLink
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -20,15 +20,45 @@ export default function EmployerProfilePage() {
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingField, setUploadingField] = useState('');
   const [form, setForm] = useState({
     name: '',
     companyName: '',
+    tagline: '',
     description: '',
     industry: '',
     website: '',
     companySize: '',
     location: '',
+    headquarters: '',
+    foundedYear: '',
+    linkedinUrl: '',
+    twitterUrl: '',
+    benefits: '',
+    logo: '',
+    bannerUrl: '',
   });
+
+  const handleAssetUpload = async (field, file) => {
+    if (!file) return;
+    setUploadingField(field);
+    try {
+      const res = await uploadAPI.uploadFile(file);
+      const url = res.data?.data?.file?.url;
+      if (!url) throw new Error('Upload failed');
+      setForm((prev) => ({ ...prev, [field]: url }));
+      const updateRes = await employerAPI.updateProfile({ [field]: url });
+      if (field === 'logo' && updateRes.data?.data?.user) {
+        updateUser(updateRes.data.data.user);
+      }
+      toast.success(field === 'logo' ? 'Company logo updated!' : 'Cover banner updated!');
+      fetchProfile();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Upload failed');
+    } finally {
+      setUploadingField('');
+    }
+  };
 
   useEffect(() => {
     fetchProfile();
@@ -42,11 +72,19 @@ export default function EmployerProfilePage() {
       setForm({
         name: data.user?.name || '',
         companyName: data.profile?.companyName || '',
+        tagline: data.profile?.tagline || '',
         description: data.profile?.description || '',
         industry: data.profile?.industry || '',
         website: data.profile?.website || '',
         companySize: data.profile?.companySize || '',
         location: data.user?.location || '',
+        headquarters: data.profile?.headquarters || '',
+        foundedYear: data.profile?.foundedYear || '',
+        linkedinUrl: data.profile?.linkedinUrl || '',
+        twitterUrl: data.profile?.twitterUrl || '',
+        benefits: Array.isArray(data.profile?.benefits) ? data.profile.benefits.join(', ') : '',
+        logo: data.profile?.logo || data.user?.avatar || '',
+        bannerUrl: data.profile?.bannerUrl || '',
       });
     } catch {
       toast.error('Failed to load employer profile');
@@ -59,7 +97,11 @@ export default function EmployerProfilePage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await employerAPI.updateProfile(form);
+      const res = await employerAPI.updateProfile({
+        ...form,
+        foundedYear: form.foundedYear ? Number(form.foundedYear) : null,
+        benefits: form.benefits ? form.benefits.split(',').map((b) => b.trim()).filter(Boolean) : [],
+      });
       if (res.data?.data?.user) {
         updateUser(res.data.data.user);
       }
@@ -87,30 +129,72 @@ export default function EmployerProfilePage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Header Profile Banner */}
-      <Card className="border-border bg-card">
-        <CardContent className="p-6 md:p-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-20 w-20 border-2 border-blue-500/30">
-                <AvatarFallback className="text-2xl bg-blue-500/10 text-blue-400 font-bold">
-                  {(p.companyName || u?.name)?.charAt(0)?.toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <div className="flex items-center gap-2">
+      {/* Header Profile Banner with Cover Photo & Logo Upload */}
+      <Card className="border-border bg-card overflow-hidden">
+        <div
+          className="h-32 sm:h-40 w-full bg-gradient-to-r from-blue-600/20 via-primary/20 to-amber-100/50 dark:from-blue-950/50 dark:via-primary/20 dark:to-background relative bg-cover bg-center"
+          style={p.bannerUrl ? { backgroundImage: `url(${p.bannerUrl})` } : undefined}
+        >
+          <label className="absolute right-3 bottom-3 cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background/90 border border-border text-xs font-medium hover:bg-background shadow-sm">
+            <Camera size={13} />
+            {uploadingField === 'bannerUrl' ? 'Uploading...' : 'Change Cover'}
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                handleAssetUpload('bannerUrl', f);
+              }}
+            />
+          </label>
+        </div>
+        <CardContent className="p-6 md:p-8 pt-0 -mt-12 relative">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+              <div className="relative shrink-0">
+                <Avatar className="h-24 w-24 border-4 border-card shadow-md bg-card rounded-xl">
+                  {p.logo || u?.avatar ? (
+                    <AvatarImage src={p.logo || u?.avatar} alt={p.companyName || u?.name} className="object-cover" />
+                  ) : null}
+                  <AvatarFallback className="text-2xl bg-blue-500/10 text-blue-500 font-bold rounded-xl">
+                    {(p.companyName || u?.name)?.charAt(0)?.toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <label
+                  title="Upload company logo"
+                  className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center cursor-pointer shadow border-2 border-card hover:opacity-90"
+                >
+                  <Camera size={14} />
+                  <input
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      handleAssetUpload('logo', f);
+                    }}
+                  />
+                </label>
+              </div>
+              <div className="pb-1">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-2xl font-bold">{p.companyName || u?.name}</h1>
-                  <Badge variant="outline" className="text-xs border-blue-500/40 text-blue-400">
+                  <Badge variant="outline" className="text-xs border-blue-500/40 text-blue-500">
                     Verified Employer
                   </Badge>
                 </div>
+                {p.tagline && <p className="text-sm font-medium text-foreground mt-0.5">{p.tagline}</p>}
                 <p className="text-sm text-muted-foreground mt-1 max-w-lg">
                   {p.description || 'No company bio provided yet.'}
                 </p>
                 <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground flex-wrap">
                   <span className="flex items-center gap-1">
-                    <MapPin size={14} /> {u?.location || 'Remote'}
+                    <MapPin size={14} /> {p.headquarters || u?.location || 'Remote'}
                   </span>
+                  {p.foundedYear && <span>Founded {p.foundedYear}</span>}
                   {p.industry && (
                     <span className="flex items-center gap-1">
                       <Building2 size={14} /> {p.industry}
@@ -126,7 +210,19 @@ export default function EmployerProfilePage() {
                       <Globe size={14} /> {p.website}
                     </a>
                   )}
+                  {u?._id && (
+                    <a href={`/employers/${u._id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary hover:underline">
+                      <ExternalLink size={13} /> Public Page
+                    </a>
+                  )}
                 </div>
+                {Array.isArray(p.benefits) && p.benefits.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {p.benefits.map((b) => (
+                      <Badge key={b} variant="secondary" className="text-[10px]">{b}</Badge>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -212,11 +308,61 @@ export default function EmployerProfilePage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Website URL</Label>
+                <Label>Tagline</Label>
                 <Input
-                  value={form.website}
-                  onChange={(e) => setForm({ ...form, website: e.target.value })}
-                  placeholder="https://yourcompany.com"
+                  value={form.tagline}
+                  onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+                  placeholder="e.g. Building fast, secure fintech APIs for India"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Website URL</Label>
+                  <Input
+                    value={form.website}
+                    onChange={(e) => setForm({ ...form, website: e.target.value })}
+                    placeholder="https://yourcompany.com"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Founded Year</Label>
+                  <Input
+                    type="number"
+                    min="1800"
+                    max="2100"
+                    value={form.foundedYear}
+                    onChange={(e) => setForm({ ...form, foundedYear: e.target.value })}
+                    placeholder="e.g. 2022"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>LinkedIn URL</Label>
+                  <Input
+                    value={form.linkedinUrl}
+                    onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
+                    placeholder="https://linkedin.com/company/..."
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>X / Twitter URL</Label>
+                  <Input
+                    value={form.twitterUrl}
+                    onChange={(e) => setForm({ ...form, twitterUrl: e.target.value })}
+                    placeholder="https://x.com/..."
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Company Perks & Benefits (comma-separated)</Label>
+                <Input
+                  value={form.benefits}
+                  onChange={(e) => setForm({ ...form, benefits: e.target.value })}
+                  placeholder="Remote-First, Flexible Hours, Fast Payouts, Equity"
                 />
               </div>
 

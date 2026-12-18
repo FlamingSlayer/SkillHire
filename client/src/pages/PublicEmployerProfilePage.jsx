@@ -87,12 +87,26 @@ export default function PublicEmployerProfilePage() {
       </header>
 
       <main id="main-content" className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-        <Card>
+        <Card className="overflow-hidden">
+          {profile?.bannerUrl && (
+            <div
+              className="h-32 sm:h-40 w-full bg-cover bg-center border-b border-border"
+              style={{ backgroundImage: `url(${profile.bannerUrl})` }}
+            />
+          )}
           <CardContent className="p-6 flex flex-col md:flex-row md:items-start justify-between gap-6">
             <div className="flex items-start gap-4">
-              <div className="h-16 w-16 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Building2 size={30} />
-              </div>
+              {profile?.logo || empUser.avatar ? (
+                <img
+                  src={profile?.logo || empUser.avatar}
+                  alt={companyName}
+                  className="h-16 w-16 rounded-md object-cover border border-border shrink-0"
+                />
+              ) : (
+                <div className="h-16 w-16 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Building2 size={30} />
+                </div>
+              )}
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-2xl font-bold">{companyName}</h1>
@@ -102,13 +116,15 @@ export default function PublicEmployerProfilePage() {
                     </Badge>
                   )}
                 </div>
+                {profile?.tagline && <p className="text-sm font-medium text-foreground">{profile.tagline}</p>}
                 <p className="text-sm text-muted-foreground">
                   {profile?.industry || 'Technology & Services'}
                 </p>
                 <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground pt-1">
-                  {empUser.location && (
-                    <span className="flex items-center gap-1"><MapPin size={13} /> {empUser.location}</span>
+                  {(profile?.headquarters || empUser.location) && (
+                    <span className="flex items-center gap-1"><MapPin size={13} /> {profile?.headquarters || empUser.location}</span>
                   )}
+                  {profile?.foundedYear && <span>Founded {profile.foundedYear}</span>}
                   {profile?.companySize && (
                     <span className="flex items-center gap-1"><Users size={13} /> {profile.companySize} employees</span>
                   )}
@@ -126,6 +142,13 @@ export default function PublicEmployerProfilePage() {
                     <Clock size={13} /> Member {timeAgo(empUser.createdAt)}
                   </span>
                 </div>
+                {Array.isArray(profile?.benefits) && profile.benefits.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {profile.benefits.map((b) => (
+                      <Badge key={b} variant="secondary" className="text-[10px]">{b}</Badge>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 gap-3 shrink-0">

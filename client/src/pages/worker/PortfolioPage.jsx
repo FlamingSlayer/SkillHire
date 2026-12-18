@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import {
   FolderOpen, Plus, ExternalLink, Github, Pencil, Trash2, X, Globe, Code
 } from 'lucide-react';
-import { portfolioAPI } from '@/services/api';
+import { portfolioAPI, uploadAPI } from '@/services/api';
 import { safeUrl } from '@/lib/utils';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import toast from 'react-hot-toast';
@@ -29,10 +29,28 @@ export default function PortfolioPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [uploadingThumb, setUploadingThumb] = useState(false);
   const [form, setForm] = useState({
     title: '', description: '', problem: '', solution: '', outcome: '', category: 'web-app', technologies: '',
-    githubUrl: '', liveUrl: '', highlights: '',
+    githubUrl: '', liveUrl: '', highlights: '', screenshots: [],
   });
+
+  const handleScreenshotUpload = async (file) => {
+    if (!file) return;
+    setUploadingThumb(true);
+    try {
+      const res = await uploadAPI.uploadFile(file);
+      const url = res.data?.data?.file?.url;
+      if (url) {
+        setForm((prev) => ({ ...prev, screenshots: [...(prev.screenshots || []), url].slice(0, 4) }));
+        toast.success('Screenshot uploaded!');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Upload failed');
+    } finally {
+      setUploadingThumb(false);
+    }
+  };
 
   useEffect(() => { fetchProjects(); }, []);
 
@@ -97,6 +115,7 @@ export default function PortfolioPage() {
       githubUrl: project.githubUrl || '',
       liveUrl: project.liveUrl || '',
       highlights: (project.highlights || []).join('\n'),
+      screenshots: Array.isArray(project.screenshots) ? project.screenshots : [],
     });
     setShowForm(true);
   };
@@ -104,7 +123,7 @@ export default function PortfolioPage() {
   const resetForm = () => {
     setShowForm(false);
     setEditing(null);
-    setForm({ title: '', description: '', problem: '', solution: '', outcome: '', category: 'web-app', technologies: '', githubUrl: '', liveUrl: '', highlights: '' });
+    setForm({ title: '', description: '', problem: '', solution: '', outcome: '', category: 'web-app', technologies: '', githubUrl: '', liveUrl: '', highlights: '', screenshots: [] });
   };
 
   const getCategoryColor = (cat) => {
@@ -209,6 +228,37 @@ export default function PortfolioPage() {
                 </div>
               </div>
               <div>
+                <label className="text-sm font-medium mb-1 block">Project Screenshot / Thumbnail (optional)</label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background text-xs font-medium hover:bg-secondary">
+                    <Plus size={13} />
+                    {uploadingThumb ? 'Uploading...' : 'Upload Image'}
+                    <input
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        handleScreenshotUpload(f);
+                      }}
+                    />
+                  </label>
+                  {(form.screenshots || []).map((src, i) => (
+                    <div key={i} className="relative h-12 w-16 rounded overflow-hidden border border-border">
+                      <img src={src} alt="preview" className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, screenshots: prev.screenshots.filter((_, idx) => idx !== i) }))}
+                        className="absolute top-0 right-0 bg-black/70 text-white p-0.5"
+                      >
+                        <X size={10} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
                 <label className="text-sm font-medium mb-1 block">Key Highlights (one per line)</label>
                 <textarea value={form.highlights} onChange={(e) => setForm({ ...form, highlights: e.target.value })}
                   rows={3} className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm resize-none"
@@ -238,7 +288,10 @@ export default function PortfolioPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {projects.map((project) => (
-            <Card key={project._id} className="group hover:border-primary/30 transition-all duration-300">
+            <Card key={project._id} className="group hover:border-primary/30 transition-all duration-300 overflow-hidden">
+              {project.screenshots?.[0] && (
+                <img src={project.screenshots[0]} alt={project.title} className="h-40 w-full object-cover border-b border-border" />
+              )}
               <CardContent className="p-5">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex-1">
@@ -262,6 +315,13 @@ export default function PortfolioPage() {
 
                 {project.description && (
                   <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{project.description}</p>
+                )}
+                {(project.problem || project.solution || project.outcome) && (
+                  <div className="mb-3 p-2.5 rounded bg-secondary/30 border border-border/60 text-xs space-y-1">
+                    {project.problem && <p><strong>Problem:</strong> {project.problem}</p>}
+                    {project.solution && <p><strong>Solution:</strong> {project.solution}</p>}
+                    {project.outcome && <p><strong>Outcome:</strong> {project.outcome}</p>}
+                  </div>
                 )}
 
                 {project.technologies?.length > 0 && (

@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { User, MapPin, Mail, Phone, Globe, Github, Linkedin, Star, Award, CheckCircle, Shield, Edit3, Save, Download, ThumbsUp, Camera, FileText, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import GithubSyncCard from '@/components/profile/GithubSyncCard';
+import ProfileCredentialsEditor from '@/components/profile/ProfileCredentialsEditor';
 
 export default function WorkerProfilePage() {
   const { user, profile: authProfile, updateUser, updateProfile } = useAuth();
@@ -590,6 +591,11 @@ export default function WorkerProfilePage() {
                 )}
               </CardContent>
             </Card>
+          </div>
+
+          {/* Experience, Education & Certifications */}
+          <div className="md:col-span-3">
+            <ProfileCredentialsEditor profile={p} onUpdated={fetchProfile} />
           </div>
 
           {/* Export PDF Button */}

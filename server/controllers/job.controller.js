@@ -66,6 +66,21 @@ const createJob = asyncHandler(async (req, res) => {
     ...(visibility && { visibility }),
     ...(assessmentId && { assessmentId }),
     ...(parsedMilestones.length > 0 && { milestones: parsedMilestones }),
+    ...(req.body.billingType && ['fixed', 'hourly'].includes(req.body.billingType) && { billingType: req.body.billingType }),
+    ...(req.body.hourlyRate !== undefined && { hourlyRate: Math.max(0, Number(req.body.hourlyRate) || 0) }),
+    ...(req.body.weeklyHourCap !== undefined && { weeklyHourCap: Math.max(0, Number(req.body.weeklyHourCap) || 0) }),
+    ...(req.body.maxRevisions !== undefined && { maxRevisions: Math.max(0, Math.min(20, Number(req.body.maxRevisions) || 2)) }),
+    ...(Array.isArray(req.body.attachments) && {
+      attachments: req.body.attachments
+        .filter((a) => a && typeof a.url === 'string' && (a.url.startsWith('/api/uploads/') || /^https?:\/\//i.test(a.url)))
+        .slice(0, 5)
+        .map((a) => ({
+          url: a.url,
+          originalName: String(a.originalName || 'spec-file').slice(0, 120),
+          mimeType: String(a.mimeType || 'application/octet-stream').slice(0, 80),
+          size: Number(a.size) || 0,
+        })),
+    }),
   };
   const job = await Job.create(jobData);
 

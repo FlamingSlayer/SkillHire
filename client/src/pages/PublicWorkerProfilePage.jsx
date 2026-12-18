@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import BrandMark from '@/components/BrandMark';
+import ProfileCredentialsEditor from '@/components/profile/ProfileCredentialsEditor';
 import {
   ArrowLeft, MapPin, Star, CheckCircle2, Github, Linkedin,
   ExternalLink, MessageSquare, Send, Briefcase, Award, Code, ThumbsUp, Calendar, Sparkles
@@ -460,6 +461,8 @@ export default function PublicWorkerProfilePage() {
             </CardContent>
           </Card>
         </div>
+
+        <ProfileCredentialsEditor profile={profile} readOnly />
       </main>
     </div>
   );

@@ -31,6 +31,7 @@ const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage'));
 const DisputePage = lazy(() => import('@/pages/DisputePage'));
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'));
 const WalletEscrowPage = lazy(() => import('@/pages/WalletEscrowPage'));
+const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
 
 // Worker Pages
 const WorkerDashboard = lazy(() => import('@/pages/worker/DashboardPage'));
@@ -206,7 +207,7 @@ export default function App() {
         <Route path="leaderboard" element={<LeaderboardPage />} />
       </Route>
 
-      {/* Top-level notifications route */}
+      {/* Top-level notifications & settings routes */}
       <Route
         path="/notifications"
         element={
@@ -216,6 +217,16 @@ export default function App() {
         }
       >
         <Route index element={<NotificationsPage />} />
+      </Route>
+      <Route
+        path="/settings"
+        element={
+          <ProtectedRoute allowedRoles={['worker', 'employer', 'admin']}>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<SettingsPage />} />
       </Route>
 
         {/* Fallback */}

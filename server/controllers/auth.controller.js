@@ -594,6 +594,49 @@ const confirmEmailVerificationOtp = asyncHandler(async (req, res) => {
   apiResponse(res, 200, true, 'Email verified successfully', { isVerified: true });
 });
 
+/**
+ * @desc    Change password for authenticated user
+ * @route   POST /api/auth/change-password
+ * @access  Private
+ */
+const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+    return apiResponse(res, 400, false, 'New password must be at least 6 characters');
+  }
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user) return apiResponse(res, 404, false, 'User not found');
+
+  if (user.authProvider === 'local') {
+    if (!currentPassword) {
+      return apiResponse(res, 400, false, 'Current password is required');
+    }
+    const isMatch = await user.comparePassword(currentPassword);
+    if (!isMatch) {
+      return apiResponse(res, 400, false, 'Current password is incorrect');
+    }
+  }
+  user.password = newPassword;
+  await user.save();
+  apiResponse(res, 200, true, 'Password updated successfully');
+});
+
+/**
+ * @desc    Deactivate own account
+ * @route   POST /api/auth/deactivate-account
+ * @access  Private
+ */
+const deactivateAccount = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id);
+  if (!user) return apiResponse(res, 404, false, 'User not found');
+  if (user.role === 'admin') {
+    return apiResponse(res, 400, false, 'Administrator accounts cannot self-deactivate');
+  }
+  user.isActive = false;
+  await user.save({ validateBeforeSave: false });
+  apiResponse(res, 200, true, 'Account deactivated');
+});
+
 module.exports = {
   register,
   login,
@@ -607,5 +650,7 @@ module.exports = {
   handleOAuthCallback,
   sendEmailVerificationOtp,
   confirmEmailVerificationOtp,
+  changePassword,
+  deactivateAccount,
 };
 

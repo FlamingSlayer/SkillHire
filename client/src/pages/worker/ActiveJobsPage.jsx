@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { applicationAPI } from '@/services/api';
+import { applicationAPI, uploadAPI } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -259,14 +259,39 @@ export default function ActiveJobsPage() {
 
                         <div>
                           <label className="text-xs font-medium block text-muted-foreground mb-1">
-                            GitHub Pull Request / Repo / Live Demo Link
+                            GitHub Pull Request / Repo / Live Demo Link (or upload a file below)
                           </label>
-                          <Input
-                            placeholder="https://github.com/org/repo/pull/1 or https://demo.app"
-                            value={submissionForm.url}
-                            onChange={(e) => setSubmissionForm({ ...submissionForm, url: e.target.value })}
-                            className="text-xs"
-                          />
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <Input
+                              placeholder="https://github.com/org/repo/pull/1 or https://demo.app"
+                              value={submissionForm.url}
+                              onChange={(e) => setSubmissionForm({ ...submissionForm, url: e.target.value })}
+                              className="text-xs flex-1"
+                            />
+                            <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-border bg-background text-xs font-medium hover:bg-secondary shrink-0">
+                              <FileText size={13} /> Upload File
+                              <input
+                                type="file"
+                                accept=".zip,.pdf,.png,.jpg,.jpeg,.webp,.txt,.md"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (!f) return;
+                                  try {
+                                    const res = await uploadAPI.uploadFile(f);
+                                    const url = res.data?.data?.file?.url;
+                                    if (url) {
+                                      setSubmissionForm((prev) => ({ ...prev, url }));
+                                      toast.success(`Uploaded ${f.name}`);
+                                    }
+                                  } catch (err) {
+                                    toast.error(err.response?.data?.message || 'File upload failed');
+                                  }
+                                }}
+                              />
+                            </label>
+                          </div>
                         </div>
 
                         {/* Optional Screen Recorder for Work Deliverable Proof */}

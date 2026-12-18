@@ -3,7 +3,7 @@ const { asyncHandler, apiResponse, sanitizeHttpUrl } = require('../utils/helpers
 
 const ALLOWED_PORTFOLIO_FIELDS = [
   'title', 'description', 'problem', 'solution', 'outcome', 'category', 'technologies', 'skills', 'liveUrl',
-  'githubUrl', 'imageUrl', 'highlights', 'completedDate', 'isPublic',
+  'githubUrl', 'imageUrl', 'screenshots', 'highlights', 'completedDate', 'isPublic',
 ];
 
 // Create portfolio project
@@ -49,7 +49,7 @@ const updateProject = asyncHandler(async (req, res) => {
 
   const allowedFields = [
     'title', 'description', 'problem', 'solution', 'outcome', 'category', 'technologies', 'skills', 'liveUrl',
-    'githubUrl', 'imageUrl', 'highlights', 'completedDate', 'isPublic',
+    'githubUrl', 'imageUrl', 'screenshots', 'highlights', 'completedDate', 'isPublic',
   ];
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) {

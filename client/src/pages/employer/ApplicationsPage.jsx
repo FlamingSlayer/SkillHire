@@ -6,7 +6,7 @@ import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Users, CheckCircle, XCircle, Star, Target,
   GitPullRequest, Video, ShieldCheck, CheckCircle2,
@@ -324,6 +324,7 @@ export function EmployerApplicationsPage() {
                 <CardContent className="p-5 flex flex-col md:flex-row justify-between md:items-center gap-4">
                   <div className="flex items-center gap-4">
                     <Avatar className="h-12 w-12 border border-primary/30">
+                      {app.workerId?.avatar && <AvatarImage src={app.workerId.avatar} alt={app.workerId?.name} className="object-cover" />}
                       <AvatarFallback>{app.workerId?.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div>

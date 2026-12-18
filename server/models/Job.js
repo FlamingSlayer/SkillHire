@@ -168,6 +168,14 @@ const jobSchema = new mongoose.Schema(
         createdAt: { type: Date, default: Date.now },
       },
     ],
+    attachments: [
+      {
+        url: { type: String, required: true },
+        originalName: { type: String, default: 'spec-file' },
+        mimeType: { type: String, default: 'application/octet-stream' },
+        size: { type: Number, default: 0 },
+      },
+    ],
   },
   {
     timestamps: true,

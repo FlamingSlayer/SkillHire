@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Bell, LogOut, Menu, X, Sun, Moon, MessageSquare } from 'lucide-react';
 import BrandMark from '@/components/BrandMark';
@@ -140,8 +140,13 @@ export default function Navbar({ onToggleSidebar, sidebarOpen }) {
                 )}
               </Link>
 
-              <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-sm border border-border bg-background">
+              <Link
+                to={user.role === 'worker' ? '/worker/profile' : user.role === 'employer' ? '/employer/profile' : '/admin/dashboard'}
+                className="hidden md:flex items-center gap-2 px-3 py-1 rounded-sm border border-border bg-background hover:bg-secondary transition-colors"
+                title="View profile"
+              >
                 <Avatar className="h-7 w-7">
+                  {user.avatar && <AvatarImage src={user.avatar} alt={user.name} className="object-cover" />}
                   <AvatarFallback className="text-[11px]">
                     {user.name?.charAt(0)?.toUpperCase()}
                   </AvatarFallback>
@@ -150,7 +155,7 @@ export default function Navbar({ onToggleSidebar, sidebarOpen }) {
                   <span className="text-sm font-medium leading-tight text-foreground">{user.name}</span>
                   <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{user.role}</span>
                 </div>
-              </div>
+              </Link>
 
               <Button
                 variant="ghost"

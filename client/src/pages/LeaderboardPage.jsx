@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Trophy, Medal, Star, Briefcase, Shield, TrendingUp, MapPin } from 'lucide-react';
 import { leaderboardAPI } from '@/services/api';
 
@@ -101,6 +101,7 @@ export default function LeaderboardPage() {
                     {getRankIcon(entry.rank)}
                   </div>
                   <Avatar className="h-16 w-16 mx-auto mb-3">
+                    {entry.user.avatar && <AvatarImage src={entry.user.avatar} alt={entry.user.name} className="object-cover" />}
                     <AvatarFallback className="text-xl font-bold">{entry.user.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <Link to={`/workers/${entry.user._id}`} className="hover:text-primary transition-colors">

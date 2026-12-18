@@ -30,6 +30,7 @@ const workerLinks = [
   { to: '/worker/notifications', label: 'Notifications', icon: Bell },
   { to: '/worker/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/worker/disputes', label: 'Disputes', icon: AlertTriangle },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 const employerLinks = [
@@ -46,6 +47,7 @@ const employerLinks = [
   { to: '/employer/notifications', label: 'Notifications', icon: Bell },
   { to: '/employer/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/employer/disputes', label: 'Disputes', icon: AlertTriangle },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 const adminLinks = [
@@ -59,6 +61,7 @@ const adminLinks = [
   { to: '/admin/audit-logs', label: 'Audit Log', icon: ScrollText },
   { to: '/admin/notifications', label: 'Notifications', icon: Bell },
   { to: '/admin/leaderboard', label: 'Leaderboard', icon: Trophy },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export default function Sidebar({ open, onClose }) {

@@ -83,6 +83,8 @@ export const authAPI = {
   getOAuthProviders: () => api.get('/auth/oauth/providers'),
   sendEmailVerificationOtp: () => api.post('/auth/email-verification/send'),
   confirmEmailVerificationOtp: (otp) => api.post('/auth/email-verification/confirm', { otp }),
+  changePassword: (data) => api.post('/auth/change-password', data),
+  deactivateAccount: () => api.post('/auth/deactivate-account'),
 };
 
 // ==================== WORKERS ====================

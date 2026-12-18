@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { jobAPI, skillAPI, aiScopeAPI, flashJobAPI } from '@/services/api';
+import { jobAPI, skillAPI, aiScopeAPI, flashJobAPI, uploadAPI } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,7 +27,28 @@ export function PostJobPage() {
     title: '', description: '', category: 'Development',
     type: 'short-term', duration: '3 days', budget: '',
     estimatedHours: '', workType: 'remote', workersNeeded: 1,
+    billingType: 'fixed', hourlyRate: '', weeklyHourCap: '',
+    maxRevisions: 2, deadline: '',
   });
+  const [attachments, setAttachments] = useState([]);
+  const [uploadingSpec, setUploadingSpec] = useState(false);
+
+  const handleSpecUpload = async (file) => {
+    if (!file) return;
+    setUploadingSpec(true);
+    try {
+      const res = await uploadAPI.uploadFile(file);
+      const uploaded = res.data?.data?.file;
+      if (uploaded?.url) {
+        setAttachments((prev) => [...prev, uploaded].slice(0, 5));
+        toast.success('Brief file attached!');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Upload failed');
+    } finally {
+      setUploadingSpec(false);
+    }
+  };
   const [selectedSkills, setSelectedSkills] = useState([]);
   const [currentSkillId, setCurrentSkillId] = useState('');
   const [currentSkillLevel, setCurrentSkillLevel] = useState('intermediate');
@@ -145,6 +166,13 @@ export function PostJobPage() {
           budget: Number(form.budget),
           estimatedHours: Number(form.estimatedHours) || 0,
           workersNeeded: Number(form.workersNeeded) || 1,
+          maxRevisions: Number(form.maxRevisions) || 2,
+          ...(form.deadline && { deadline: form.deadline }),
+          ...(form.billingType === 'hourly' && {
+            hourlyRate: Number(form.hourlyRate) || 0,
+            weeklyHourCap: Number(form.weeklyHourCap) || 0,
+          }),
+          ...(attachments.length > 0 && { attachments }),
           requiredSkills: selectedSkills.map((s) => ({ skillId: s.skillId, level: s.level })),
           ...(useMilestones && { milestones }),
         });
@@ -314,6 +342,97 @@ export function PostJobPage() {
                 />
               </div>
             </div>
+
+            {!isFlashTask && (
+              <div className="space-y-3 pt-4 border-t border-border">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label>Billing Type</Label>
+                    <select
+                      className="flex h-10 w-full rounded-md border border-input bg-background/50 px-3 py-2 text-sm"
+                      value={form.billingType}
+                      onChange={(e) => setForm({ ...form, billingType: e.target.value })}
+                    >
+                      <option value="fixed">Fixed Price (Escrow)</option>
+                      <option value="hourly">Hourly Retainer</option>
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Included Revisions</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={20}
+                      value={form.maxRevisions}
+                      onChange={(e) => setForm({ ...form, maxRevisions: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Target Deadline (optional)</Label>
+                    <Input
+                      type="date"
+                      value={form.deadline}
+                      onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                    />
+                  </div>
+                </div>
+                {form.billingType === 'hourly' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Hourly Rate (₹/hr)</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        placeholder="e.g. 600"
+                        value={form.hourlyRate}
+                        onChange={(e) => setForm({ ...form, hourlyRate: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Weekly Hour Cap</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        placeholder="e.g. 20"
+                        value={form.weeklyHourCap}
+                        onChange={(e) => setForm({ ...form, weeklyHourCap: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label>Reference Spec / Brief Attachments (PDF, Image, ZIP)</Label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background text-xs font-medium hover:bg-secondary">
+                      <Plus size={13} />
+                      {uploadingSpec ? 'Uploading...' : 'Attach File'}
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.webp,.zip,.txt,.md"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          handleSpecUpload(f);
+                        }}
+                      />
+                    </label>
+                    {attachments.map((att, idx) => (
+                      <Badge key={idx} variant="secondary" className="gap-1.5 text-xs">
+                        {att.originalName}
+                        <button
+                          type="button"
+                          onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                          className="hover:text-destructive"
+                        >
+                          ×
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Skill Selector */}
             <div className="space-y-3 pt-4 border-t border-border">

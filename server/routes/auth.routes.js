@@ -13,6 +13,8 @@ const {
   handleOAuthCallback,
   sendEmailVerificationOtp,
   confirmEmailVerificationOtp,
+  changePassword,
+  deactivateAccount,
 } = require('../controllers/auth.controller');
 const { protect } = require('../middleware/auth.middleware');
 
@@ -28,5 +30,7 @@ router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
 router.post('/email-verification/send', protect, sendEmailVerificationOtp);
 router.post('/email-verification/confirm', protect, confirmEmailVerificationOtp);
+router.post('/change-password', protect, changePassword);
+router.post('/deactivate-account', protect, deactivateAccount);
 
 module.exports = router;

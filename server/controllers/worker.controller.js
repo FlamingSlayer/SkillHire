@@ -117,6 +117,23 @@ const getWorkerById = asyncHandler(async (req, res) => {
     ...(profile?.showLocation && { location: user.location }),
   };
 
+  const verifiedSkills = skills.filter((s) => s.verificationStatus && s.verificationStatus !== 'unverified');
+  const screeningSummary = {
+    verifiedSkillCount: verifiedSkills.length,
+    totalSkillCount: skills.length,
+    topVerifiedSkills: verifiedSkills.slice(0, 4).map((s) => s.skillId?.name).filter(Boolean),
+    completionRate: profile?.completionRate || 0,
+    onTimeRate: profile?.onTimeRate || 0,
+    reliabilityScore: profile?.reliabilityScore || 0,
+    overallRating: profile?.overallRating || 0,
+    availability: profile?.availability || 'available',
+    weeklyHoursAvailable: profile?.weeklyHoursAvailable || 20,
+    timezone: profile?.timezone || 'Asia/Kolkata',
+    headline: verifiedSkills.length > 0
+      ? `${verifiedSkills.length} verified skill${verifiedSkills.length === 1 ? '' : 's'} · ${profile?.completionRate || 0}% completion · ${profile?.onTimeRate || 0}% on-time`
+      : `New specialist · ${skills.length} listed skill${skills.length === 1 ? '' : 's'}`,
+  };
+
   apiResponse(res, 200, true, 'Worker profile retrieved', {
     user: publicUser,
     profile,
@@ -125,6 +142,7 @@ const getWorkerById = asyncHandler(async (req, res) => {
     portfolioProjects,
     revealedFeedbacks,
     endorsements,
+    screeningSummary,
   });
 });
 

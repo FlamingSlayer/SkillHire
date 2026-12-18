@@ -18,6 +18,9 @@ const portfolioSchema = new mongoose.Schema(
       maxlength: [2000, 'Description cannot exceed 2000 characters'],
       default: '',
     },
+    problem: { type: String, maxlength: 1000, default: '' },
+    solution: { type: String, maxlength: 1000, default: '' },
+    outcome: { type: String, maxlength: 1000, default: '' },
     category: {
       type: String,
       enum: ['web-app', 'mobile-app', 'api', 'ui-ux', 'data-science', 'devops', 'other'],

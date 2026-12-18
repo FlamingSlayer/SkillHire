@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { workerAPI, jobAPI, employerAPI } from '@/services/api';
-import { safeUrl } from '@/lib/utils';
+import { workerAPI, jobAPI, employerAPI, interviewAPI } from '@/services/api';
+import { safeUrl, downloadIcsInvite } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import BrandMark from '@/components/BrandMark';
 import {
   ArrowLeft, MapPin, Star, CheckCircle2, Github, Linkedin,
-  ExternalLink, MessageSquare, Send, Briefcase, Award, Code, ThumbsUp
+  ExternalLink, MessageSquare, Send, Briefcase, Award, Code, ThumbsUp, Calendar, Sparkles
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -24,6 +24,38 @@ export default function PublicWorkerProfilePage() {
   const [selectedJobId, setSelectedJobId] = useState('');
   const [inviteNote, setInviteNote] = useState('');
   const [inviting, setInviting] = useState(false);
+  const [interviewDate, setInterviewDate] = useState('');
+  const [interviewLink, setInterviewLink] = useState('');
+  const [scheduling, setScheduling] = useState(false);
+
+  const handleScheduleInterview = async (e) => {
+    e.preventDefault();
+    if (!interviewDate) return toast.error('Pick a date and time');
+    setScheduling(true);
+    try {
+      await interviewAPI.schedule({
+        workerId: id,
+        jobId: selectedJobId || undefined,
+        scheduledFor: interviewDate,
+        durationMinutes: 30,
+        meetingLink: interviewLink,
+      });
+      toast.success('Interview proposed!');
+      downloadIcsInvite({
+        title: `SkillHire Interview — ${data?.user?.name || 'Candidate'}`,
+        startDate: interviewDate,
+        durationMinutes: 30,
+        location: interviewLink || 'Online',
+        description: `Screening interview scheduled via SkillHire.`,
+      });
+      setInterviewDate('');
+      setInterviewLink('');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to schedule interview');
+    } finally {
+      setScheduling(false);
+    }
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -83,7 +115,7 @@ export default function PublicWorkerProfilePage() {
     );
   }
 
-  const { user, profile = {}, skills = [], proofOfWork = [], portfolioProjects = [], revealedFeedbacks = [], endorsements = [] } = data;
+  const { user, profile = {}, skills = [], proofOfWork = [], portfolioProjects = [], revealedFeedbacks = [], endorsements = [], screeningSummary } = data;
   const ghLink = safeUrl(profile?.githubUrl);
   const liLink = safeUrl(profile?.linkedinUrl);
 
@@ -171,6 +203,29 @@ export default function PublicWorkerProfilePage() {
           </CardContent>
         </Card>
 
+        {/* Evidence-Backed Screening Summary Card */}
+        {screeningSummary && (
+          <Card className="bg-secondary/30 border-border">
+            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
+                  <Sparkles size={13} /> Screening Summary
+                </p>
+                <p className="text-sm font-medium">{screeningSummary.headline}</p>
+                {screeningSummary.topVerifiedSkills?.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Top verified: {screeningSummary.topVerifiedSkills.join(', ')}
+                  </p>
+                )}
+              </div>
+              <div className="text-xs text-muted-foreground sm:text-right shrink-0">
+                <p>Availability: <strong className="text-foreground capitalize">{screeningSummary.availability}</strong></p>
+                <p>{screeningSummary.weeklyHoursAvailable}h/wk · {screeningSummary.timezone}</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Direct Employer Invite-to-Job Panel */}
         {isEmployer && (
           <Card className="border-primary/30 bg-card">
@@ -219,6 +274,34 @@ export default function PublicWorkerProfilePage() {
                   </Button>
                 </form>
               )}
+
+              <form onSubmit={handleScheduleInterview} className="mt-4 pt-4 border-t border-border flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+                <div className="flex-1 space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                    <Calendar size={12} /> Book 30-min Screening Call (.ics)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={interviewDate}
+                    onChange={(e) => setInterviewDate(e.target.value)}
+                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
+                  />
+                </div>
+                <div className="flex-1 space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">Meeting Link (optional)</label>
+                  <input
+                    type="url"
+                    value={interviewLink}
+                    onChange={(e) => setInterviewLink(e.target.value)}
+                    placeholder="https://meet.google.com/..."
+                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
+                  />
+                </div>
+                <Button type="submit" size="sm" variant="outline" disabled={scheduling} className="h-9 gap-1.5">
+                  <Calendar size={13} />
+                  {scheduling ? 'Booking...' : 'Schedule'}
+                </Button>
+              </form>
             </CardContent>
           </Card>
         )}

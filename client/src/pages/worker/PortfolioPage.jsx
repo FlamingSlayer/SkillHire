@@ -30,7 +30,7 @@ export default function PortfolioPage() {
   const [editing, setEditing] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [form, setForm] = useState({
-    title: '', description: '', category: 'web-app', technologies: '',
+    title: '', description: '', problem: '', solution: '', outcome: '', category: 'web-app', technologies: '',
     githubUrl: '', liveUrl: '', highlights: '',
   });
 
@@ -89,6 +89,9 @@ export default function PortfolioPage() {
     setForm({
       title: project.title,
       description: project.description || '',
+      problem: project.problem || '',
+      solution: project.solution || '',
+      outcome: project.outcome || '',
       category: project.category,
       technologies: (project.technologies || []).join(', '),
       githubUrl: project.githubUrl || '',
@@ -101,7 +104,7 @@ export default function PortfolioPage() {
   const resetForm = () => {
     setShowForm(false);
     setEditing(null);
-    setForm({ title: '', description: '', category: 'web-app', technologies: '', githubUrl: '', liveUrl: '', highlights: '' });
+    setForm({ title: '', description: '', problem: '', solution: '', outcome: '', category: 'web-app', technologies: '', githubUrl: '', liveUrl: '', highlights: '' });
   };
 
   const getCategoryColor = (cat) => {
@@ -167,6 +170,26 @@ export default function PortfolioPage() {
                 <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}
                   rows={3} className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm resize-none"
                   placeholder="What does this project do?" />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Case Study: Problem</label>
+                  <textarea value={form.problem} onChange={(e) => setForm({ ...form, problem: e.target.value })}
+                    rows={2} className="w-full px-3 py-2 rounded-md border border-input bg-background text-xs resize-none"
+                    placeholder="What challenge did you solve?" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Case Study: Solution</label>
+                  <textarea value={form.solution} onChange={(e) => setForm({ ...form, solution: e.target.value })}
+                    rows={2} className="w-full px-3 py-2 rounded-md border border-input bg-background text-xs resize-none"
+                    placeholder="How did you build it?" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Case Study: Outcome</label>
+                  <textarea value={form.outcome} onChange={(e) => setForm({ ...form, outcome: e.target.value })}
+                    rows={2} className="w-full px-3 py-2 rounded-md border border-input bg-background text-xs resize-none"
+                    placeholder="Measurable result or impact" />
+                </div>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Technologies (comma-separated)</label>

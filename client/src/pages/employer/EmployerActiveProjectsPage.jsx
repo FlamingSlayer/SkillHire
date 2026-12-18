@@ -10,6 +10,7 @@ import {
   Sparkles, ExternalLink, Video, AlertCircle, Users, Star
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import ProjectWorkspaceTools from '@/components/common/ProjectWorkspaceTools';
 
 export default function EmployerActiveProjectsPage() {
   const navigate = useNavigate();
@@ -250,6 +251,8 @@ export default function EmployerActiveProjectsPage() {
                       </div>
                     </div>
                   )}
+
+                  <ProjectWorkspaceTools jobId={job._id} role="employer" />
 
                   <div>
                     <span className="text-xs font-semibold text-muted-foreground block mb-2">

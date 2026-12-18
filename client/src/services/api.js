@@ -295,4 +295,40 @@ export const savedSearchAPI = {
   remove: (id) => api.delete(`/saved-searches/${id}`),
 };
 
+// Interviews & Scheduling
+export const interviewAPI = {
+  schedule: (data) => api.post('/interviews', data),
+  getMy: () => api.get('/interviews/my'),
+  updateStatus: (id, status) => api.put(`/interviews/${id}/status`, { status }),
+};
+
+// Digital Contracts (Scope / IP / NDA acceptance)
+export const contractAPI = {
+  getByJob: (jobId) => api.get(`/contracts/job/${jobId}`),
+  accept: (jobId) => api.post(`/contracts/job/${jobId}/accept`),
+};
+
+// Hourly Retainer Time Logs
+export const timeLogAPI = {
+  create: (data) => api.post('/time-logs', data),
+  getByJob: (jobId) => api.get(`/time-logs/job/${jobId}`),
+  review: (id, status) => api.put(`/time-logs/${id}/review`, { status }),
+};
+
+// Scope Change Orders
+export const changeOrderAPI = {
+  request: (jobId, data) => api.post(`/jobs/${jobId}/change-request`, data),
+  respond: (jobId, requestId, status) => api.put(`/jobs/${jobId}/change-request/${requestId}`, { status }),
+};
+
+// Proposal Counter-Offers & Natural-Language Talent Search
+export const talentSearchAPI = {
+  nlSearch: (prompt) => api.post('/matching/nl-search', { prompt }),
+};
+
+export const proposalAPI = {
+  sendCounterOffer: (applicationId, data) => api.put(`/applications/${applicationId}/counter-offer`, data),
+  respondCounterOffer: (applicationId, decision) => api.put(`/applications/${applicationId}/counter-offer/respond`, { decision }),
+};
+
 export default api;

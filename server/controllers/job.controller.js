@@ -526,6 +526,51 @@ const aiScopeJob = asyncHandler(async (req, res) => {
   });
 });
 
+// Scope change-request add-on (employer or assigned worker)
+const requestChangeOrder = asyncHandler(async (req, res) => {
+  const { title, description = '', amount } = req.body;
+  const numAmount = Number(amount);
+  if (!title || !Number.isFinite(numAmount) || numAmount <= 0) {
+    return apiResponse(res, 400, false, 'Change request title and positive amount are required');
+  }
+  const job = await Job.findById(req.params.id);
+  if (!job) return apiResponse(res, 404, false, 'Job not found');
+
+  job.changeRequests = job.changeRequests || [];
+  job.changeRequests.push({
+    title: String(title).trim().slice(0, 120),
+    description: String(description).trim().slice(0, 500),
+    amount: Math.round(numAmount),
+    requestedBy: req.user._id,
+    status: 'pending',
+  });
+  await job.save();
+  apiResponse(res, 201, true, 'Scope change request added', { job, changeRequests: job.changeRequests });
+});
+
+const respondChangeOrder = asyncHandler(async (req, res) => {
+  const { status } = req.body;
+  if (!['accepted', 'declined'].includes(status)) {
+    return apiResponse(res, 400, false, 'Status must be accepted or declined');
+  }
+  const job = await Job.findById(req.params.id);
+  if (!job) return apiResponse(res, 404, false, 'Job not found');
+  const cr = job.changeRequests.id(req.params.requestId);
+  if (!cr) return apiResponse(res, 404, false, 'Change request not found');
+  cr.status = status;
+  if (status === 'accepted') {
+    job.budget = Number(job.budget || 0) + Number(cr.amount || 0);
+    job.milestones.push({
+      title: `Add-on: ${cr.title}`,
+      percentage: 1,
+      amount: cr.amount,
+      status: 'pending',
+    });
+  }
+  await job.save();
+  apiResponse(res, 200, true, `Change request ${status}`, { job, changeRequest: cr });
+});
+
 module.exports = {
   createJob,
   getJobs,
@@ -537,4 +582,6 @@ module.exports = {
   claimFlashTask,
   getActiveFlashTasks,
   aiScopeJob,
+  requestChangeOrder,
+  respondChangeOrder,
 };

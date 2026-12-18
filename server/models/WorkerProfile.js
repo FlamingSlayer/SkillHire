@@ -27,6 +27,20 @@ const workerProfileSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    timezone: {
+      type: String,
+      default: 'Asia/Kolkata',
+    },
+    weeklyHoursAvailable: {
+      type: Number,
+      default: 20,
+      min: 0,
+      max: 80,
+    },
+    availableDays: {
+      type: [String],
+      default: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+    },
     portfolioLinks: [{ type: String }],
     githubUrl: { type: String, default: '' },
     linkedinUrl: { type: String, default: '' },

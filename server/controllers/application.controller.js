@@ -11,7 +11,7 @@ const { analyzeDeliverableUrl } = require('../services/prReviewer.service');
 
 // Worker: Apply for job
 const applyForJob = asyncHandler(async (req, res) => {
-  const { jobId, coverNote } = req.body;
+  const { jobId, coverNote, proposedRate, proposedTimeline, proposedMilestones } = req.body;
 
   const job = await Job.findById(jobId);
   if (!job) return apiResponse(res, 404, false, 'Job not found');
@@ -23,11 +23,21 @@ const applyForJob = asyncHandler(async (req, res) => {
   // Calculate match score
   const matchInfo = await calculateMatchScore(req.user._id, job);
 
+  const safeMilestones = Array.isArray(proposedMilestones)
+    ? proposedMilestones
+        .filter((m) => m && m.title && Number(m.percentage) > 0)
+        .slice(0, 5)
+        .map((m) => ({ title: String(m.title).trim().slice(0, 80), percentage: Number(m.percentage) }))
+    : [];
+
   const application = await Application.create({
     jobId,
     workerId: req.user._id,
     coverNote,
     matchScore: matchInfo.totalScore,
+    ...(proposedRate !== undefined && proposedRate !== '' ? { proposedRate: Math.max(0, Number(proposedRate) || 0) } : {}),
+    ...(proposedTimeline ? { proposedTimeline: String(proposedTimeline).trim().slice(0, 100) } : {}),
+    ...(safeMilestones.length > 0 ? { proposedMilestones: safeMilestones } : {}),
   });
 
   // Update job applicant count
@@ -88,7 +98,7 @@ const getJobApplications = asyncHandler(async (req, res) => {
 
 // Employer: Update application status (shortlist, select, reject)
 const updateApplicationStatus = asyncHandler(async (req, res) => {
-  const { status } = req.body;
+  const { status, employerNotes } = req.body;
   if (!Object.values(APPLICATION_STATUS).includes(status)) {
     return apiResponse(res, 400, false, 'Invalid application status');
   }
@@ -98,6 +108,10 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
   if (!application || !application.jobId) return apiResponse(res, 404, false, 'Application or associated job not found');
   if (application.jobId.employerId.toString() !== req.user._id.toString()) {
     return apiResponse(res, 403, false, 'Not authorized');
+  }
+  if (typeof employerNotes === 'string') {
+    application.employerNotes = employerNotes.slice(0, 1000);
+    await application.save();
   }
 
   if (application.status === 'selected') {
@@ -351,8 +365,61 @@ const getJobSubmissions = asyncHandler(async (req, res) => {
   apiResponse(res, 200, true, 'Submissions retrieved', { submissions });
 });
 
+// Employer: Send counter-offer on a proposal
+const sendCounterOffer = asyncHandler(async (req, res) => {
+  const { rate, timeline = '', note = '' } = req.body;
+  const application = await Application.findById(req.params.id).populate('jobId');
+  if (!application || !application.jobId) return apiResponse(res, 404, false, 'Application not found');
+  if (application.jobId.employerId.toString() !== req.user._id.toString()) {
+    return apiResponse(res, 403, false, 'Not authorized');
+  }
+  const numRate = Number(rate);
+  if (!Number.isFinite(numRate) || numRate <= 0) {
+    return apiResponse(res, 400, false, 'Counter-offer rate must be a positive number');
+  }
+
+  application.counterOffer = {
+    rate: numRate,
+    timeline: String(timeline).slice(0, 100),
+    note: String(note).slice(0, 300),
+    status: 'pending',
+    offeredAt: new Date(),
+  };
+  application.status = 'offer-sent';
+  await application.save();
+
+  await createNotification(
+    application.workerId,
+    'counter-offer',
+    'Counter-Offer Received',
+    `New offer of ₹${numRate.toLocaleString()} for "${application.jobId.title}"`,
+    'application',
+    application._id
+  );
+  apiResponse(res, 200, true, 'Counter-offer sent', { application });
+});
+
+// Worker: Accept or decline employer counter-offer
+const respondCounterOffer = asyncHandler(async (req, res) => {
+  const { decision } = req.body;
+  if (!['accepted', 'declined'].includes(decision)) {
+    return apiResponse(res, 400, false, 'Decision must be accepted or declined');
+  }
+  const application = await Application.findOne({ _id: req.params.id, workerId: req.user._id }).populate('jobId');
+  if (!application || application.counterOffer?.status !== 'pending') {
+    return apiResponse(res, 404, false, 'Pending counter-offer not found');
+  }
+  application.counterOffer.status = decision;
+  if (decision === 'accepted' && application.counterOffer.rate) {
+    application.proposedRate = application.counterOffer.rate;
+  }
+  await application.save();
+  apiResponse(res, 200, true, `Counter-offer ${decision}`, { application });
+});
+
 module.exports = {
   applyForJob, getMyApplications, getJobApplications,
   updateApplicationStatus, submitWork, reviewSubmission,
   getMyAssignments, getJobSubmissions,
+  sendCounterOffer, respondCounterOffer,
 };

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { jobAPI, applicationAPI, bookmarkAPI, savedSearchAPI } from '@/services/api';
+import { calculateFeeBreakdown } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -301,6 +302,8 @@ export function JobDetailPage() {
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
   const [coverNote, setCoverNote] = useState('');
+  const [proposedRate, setProposedRate] = useState('');
+  const [proposedTimeline, setProposedTimeline] = useState('');
 
   useEffect(() => {
     fetchJobDetail();
@@ -322,7 +325,12 @@ export function JobDetailPage() {
     e.preventDefault();
     setApplying(true);
     try {
-      await applicationAPI.apply({ jobId: id, coverNote });
+      await applicationAPI.apply({
+        jobId: id,
+        coverNote,
+        ...(proposedRate ? { proposedRate: Number(proposedRate) } : {}),
+        ...(proposedTimeline ? { proposedTimeline } : {}),
+      });
       toast.success('Application submitted successfully!');
       fetchJobDetail();
     } catch (error) {
@@ -367,9 +375,12 @@ export function JobDetailPage() {
                 )}
               </p>
             </div>
-            <div className="text-right">
+            <div className="text-right space-y-1">
               <div className="text-2xl font-bold text-primary">₹{job.budget?.toLocaleString()}</div>
-              <span className="text-xs text-muted-foreground">{job.duration} · {job.workType}</span>
+              <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-200 dark:text-emerald-400 text-[10px]">
+                0% Worker Fee · Net ₹{calculateFeeBreakdown(job.budget).netWorkerPayout.toLocaleString()}
+              </Badge>
+              <div className="text-xs text-muted-foreground">{job.duration} · {job.workType}</div>
             </div>
           </div>
 
@@ -427,6 +438,26 @@ export function JobDetailPage() {
             </div>
           ) : (
             <form onSubmit={handleApply} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">Proposed Budget (₹, optional)</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder={`Default: ${job.budget}`}
+                    value={proposedRate}
+                    onChange={(e) => setProposedRate(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">Proposed Timeline (optional)</label>
+                  <Input
+                    placeholder={`Default: ${job.duration}`}
+                    value={proposedTimeline}
+                    onChange={(e) => setProposedTimeline(e.target.value)}
+                  />
+                </div>
+              </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Short Cover Note (Optional)</label>
                 <textarea
@@ -436,6 +467,9 @@ export function JobDetailPage() {
                   onChange={(e) => setCoverNote(e.target.value)}
                 />
               </div>
+              <p className="text-xs text-muted-foreground">
+                Transparent pricing: <strong>0% worker commission</strong>. Estimated net payout: <strong>₹{calculateFeeBreakdown(proposedRate || job.budget).netWorkerPayout.toLocaleString()}</strong>. Includes up to <strong>{job.maxRevisions ?? 2}</strong> revisions.
+              </p>
               <Button type="submit" size="lg" className="w-full" disabled={applying}>
                 {applying ? 'Submitting Application...' : 'Submit Application'}
               </Button>

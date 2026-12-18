@@ -4,6 +4,7 @@ const {
   applyForJob, getMyApplications, getJobApplications,
   updateApplicationStatus, submitWork, reviewSubmission,
   getMyAssignments, getJobSubmissions,
+  sendCounterOffer, respondCounterOffer,
 } = require('../controllers/application.controller');
 const { protect } = require('../middleware/auth.middleware');
 const { authorize } = require('../middleware/role.middleware');
@@ -18,6 +19,8 @@ router.post('/submit-work', protect, authorize('worker'), submitWork);
 router.get('/job/:jobId', protect, authorize('employer'), getJobApplications);
 router.get('/job/:jobId/submissions', protect, authorize('employer'), getJobSubmissions);
 router.put('/:id/status', protect, authorize('employer'), updateApplicationStatus);
+router.put('/:id/counter-offer', protect, authorize('employer'), sendCounterOffer);
+router.put('/:id/counter-offer/respond', protect, authorize('worker'), respondCounterOffer);
 router.put('/submissions/:id/review', protect, authorize('employer'), reviewSubmission);
 
 module.exports = router;

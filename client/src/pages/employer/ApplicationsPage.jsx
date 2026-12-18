@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { applicationAPI, jobAPI, workerAPI, matchingAPI, employerAPI } from '@/services/api';
+import { applicationAPI, jobAPI, workerAPI, matchingAPI, employerAPI, talentSearchAPI } from '@/services/api';
+import { Input } from '@/components/ui/input';
 import { safeUrl } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ export function EmployerApplicationsPage() {
   const [selectedJobId, setSelectedJobId] = useState('');
   const [applications, setApplications] = useState([]);
   const [submissions, setSubmissions] = useState([]);
+  const [viewMode, setViewMode] = useState('list');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -259,12 +261,65 @@ export function EmployerApplicationsPage() {
             </div>
           )}
 
-          {/* Applications Candidates List */}
+          {/* Applications Candidates List / Kanban Pipeline */}
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-              Candidate Applicants ({applications.length})
-            </h3>
-            {applications.map((app) => (
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                Candidate Applicants ({applications.length})
+              </h3>
+              <div className="flex gap-1.5">
+                <Button size="sm" variant={viewMode === 'list' ? 'default' : 'outline'} className="h-7 text-xs" onClick={() => setViewMode('list')}>
+                  List
+                </Button>
+                <Button size="sm" variant={viewMode === 'kanban' ? 'default' : 'outline'} className="h-7 text-xs" onClick={() => setViewMode('kanban')}>
+                  Pipeline Board
+                </Button>
+              </div>
+            </div>
+            {viewMode === 'kanban' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {[
+                  { key: 'applied', label: 'New', matches: ['applied', 'under-review', 'assessment'] },
+                  { key: 'shortlisted', label: 'Shortlisted', matches: ['shortlisted'] },
+                  { key: 'interviewing', label: 'Interviewing', matches: ['interviewing'] },
+                  { key: 'offer-sent', label: 'Offer Sent', matches: ['offer-sent'] },
+                  { key: 'selected', label: 'Hired', matches: ['selected'] },
+                ].map((col) => {
+                  const colApps = applications.filter((a) => col.matches.includes(a.status));
+                  return (
+                    <div key={col.key} className="p-2.5 rounded-md border border-border bg-secondary/20 space-y-2 min-h-[160px]">
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <span>{col.label}</span>
+                        <Badge variant="outline" className="text-[10px]">{colApps.length}</Badge>
+                      </div>
+                      {colApps.map((app) => (
+                        <div key={app._id} className="p-2.5 rounded border border-border bg-card space-y-1.5 text-xs">
+                          <Link to={`/workers/${app.workerId?._id}`} className="font-semibold hover:text-primary block truncate">
+                            {app.workerId?.name}
+                          </Link>
+                          <p className="text-muted-foreground">{Math.round(app.matchScore || 0)}% match{app.proposedRate ? ` · ₹${app.proposedRate.toLocaleString()}` : ''}</p>
+                          {col.key !== 'selected' && (
+                            <select
+                              value={app.status}
+                              onChange={(e) => handleUpdateStatus(app._id, e.target.value)}
+                              className="w-full h-7 rounded border border-input bg-background px-1.5 text-[11px]"
+                            >
+                              <option value="applied">New</option>
+                              <option value="shortlisted">Shortlisted</option>
+                              <option value="interviewing">Interviewing</option>
+                              <option value="offer-sent">Offer Sent</option>
+                              <option value="selected">Hire</option>
+                              <option value="rejected">Reject</option>
+                            </select>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+            applications.map((app) => (
               <Card key={app._id} className="hover:border-primary/30 transition-all border-border bg-card">
                 <CardContent className="p-5 flex flex-col md:flex-row justify-between md:items-center gap-4">
                   <div className="flex items-center gap-4">
@@ -316,7 +371,8 @@ export function EmployerApplicationsPage() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            ))
+            )}
 
             {applications.length === 0 && (
               <Card className="p-8 text-center border-border bg-card">
@@ -341,7 +397,24 @@ export function RecommendedWorkersPage() {
   const [openJobs, setOpenJobs] = useState([]);
   const [selectedMatchJobId, setSelectedMatchJobId] = useState('');
   const [invitingWorkerId, setInvitingWorkerId] = useState(null);
+  const [nlPrompt, setNlPrompt] = useState('');
+  const [nlParsed, setNlParsed] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const handleNlSearch = async (e) => {
+    e.preventDefault();
+    if (!nlPrompt.trim()) return;
+    setLoading(true);
+    try {
+      const res = await talentSearchAPI.nlSearch(nlPrompt.trim());
+      setWorkers(res.data?.data?.workers || []);
+      setNlParsed(res.data?.data?.parsedFilters || null);
+    } catch {
+      toast.error('Natural-language search failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     Promise.all([
@@ -424,6 +497,28 @@ export function RecommendedWorkersPage() {
           </div>
         )}
       </div>
+
+      {/* Natural-Language Talent Search */}
+      <form onSubmit={handleNlSearch} className="flex flex-col sm:flex-row gap-2">
+        <Input
+          value={nlPrompt}
+          onChange={(e) => setNlPrompt(e.target.value)}
+          placeholder='Describe your role (e.g., "React Node developer with verified badge, remote")'
+          className="flex-1"
+        />
+        <Button type="submit" size="sm" className="gap-1.5 shrink-0">
+          <Sparkles size={14} /> Smart Search
+        </Button>
+      </form>
+      {nlParsed && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>Extracted filters:</span>
+          {nlParsed.skills?.map((s) => <Badge key={s} variant="secondary">{s}</Badge>)}
+          {nlParsed.workType !== 'any' && <Badge variant="outline" className="capitalize">{nlParsed.workType}</Badge>}
+          {nlParsed.requireVerified && <Badge variant="success">Verified Only</Badge>}
+          <button type="button" onClick={() => { setNlPrompt(''); setNlParsed(null); handleJobFilterChange(''); }} className="underline hover:text-foreground">Reset</button>
+        </div>
+      )}
 
       {workers.length === 0 ? (
         <Card className="p-8 text-center border-border bg-card">

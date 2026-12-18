@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ScreenRecorder from '@/components/deliverables/ScreenRecorder';
+import ProjectWorkspaceTools from '@/components/common/ProjectWorkspaceTools';
 
 export default function ActiveJobsPage() {
   const navigate = useNavigate();
@@ -224,6 +225,8 @@ export default function ActiveJobsPage() {
                       ))}
                     </div>
                   )}
+
+                  <ProjectWorkspaceTools jobId={job?._id} role="worker" />
 
                   {/* Inline Submission Drawer */}
                   {isSubmitOpen && (

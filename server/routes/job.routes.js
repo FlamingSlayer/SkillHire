@@ -11,6 +11,8 @@ const {
   claimFlashTask,
   getActiveFlashTasks,
   aiScopeJob,
+  requestChangeOrder,
+  respondChangeOrder,
 } = require('../controllers/job.controller');
 const { protect } = require('../middleware/auth.middleware');
 const { authorize } = require('../middleware/role.middleware');
@@ -26,6 +28,8 @@ router.get('/', protect, getJobs);
 router.get('/my-jobs', protect, authorize('employer'), getMyJobs);
 router.get('/:id', protect, getJobById);
 router.put('/:id', protect, authorize('employer'), updateJob);
+router.post('/:id/change-request', protect, requestChangeOrder);
+router.put('/:id/change-request/:requestId', protect, respondChangeOrder);
 router.delete('/:id', protect, authorize('employer'), deleteJob);
 
 module.exports = router;

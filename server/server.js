@@ -201,6 +201,9 @@ app.use('/api/escrow', require('./routes/escrow.routes'));
 app.use('/api/practical-challenges', require('./routes/practicalChallenge.routes'));
 app.use('/api/uploads', require('./routes/upload.routes'));
 app.use('/api/saved-searches', require('./routes/savedSearch.routes'));
+app.use('/api/interviews', require('./routes/interview.routes'));
+app.use('/api/contracts', require('./routes/contract.routes'));
+app.use('/api/time-logs', require('./routes/timeLog.routes'));
 
 // Health check
 app.get('/api/health', (req, res) => {

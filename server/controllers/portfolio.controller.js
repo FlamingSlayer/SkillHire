@@ -2,7 +2,7 @@ const Portfolio = require('../models/Portfolio');
 const { asyncHandler, apiResponse, sanitizeHttpUrl } = require('../utils/helpers');
 
 const ALLOWED_PORTFOLIO_FIELDS = [
-  'title', 'description', 'category', 'technologies', 'skills', 'liveUrl',
+  'title', 'description', 'problem', 'solution', 'outcome', 'category', 'technologies', 'skills', 'liveUrl',
   'githubUrl', 'imageUrl', 'highlights', 'completedDate', 'isPublic',
 ];
 
@@ -48,7 +48,7 @@ const updateProject = asyncHandler(async (req, res) => {
   if (!project) return apiResponse(res, 404, false, 'Project not found');
 
   const allowedFields = [
-    'title', 'description', 'category', 'technologies', 'skills', 'liveUrl',
+    'title', 'description', 'problem', 'solution', 'outcome', 'category', 'technologies', 'skills', 'liveUrl',
     'githubUrl', 'imageUrl', 'highlights', 'completedDate', 'isPublic',
   ];
   for (const field of allowedFields) {

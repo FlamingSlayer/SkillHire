@@ -14,8 +14,36 @@ const applicationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['applied', 'under-review', 'shortlisted', 'assessment', 'selected', 'rejected'],
+      enum: ['applied', 'under-review', 'shortlisted', 'interviewing', 'offer-sent', 'assessment', 'selected', 'rejected'],
       default: 'applied',
+    },
+    employerNotes: {
+      type: String,
+      maxlength: 1000,
+      default: '',
+    },
+    proposedRate: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    proposedTimeline: {
+      type: String,
+      maxlength: 100,
+      default: '',
+    },
+    proposedMilestones: [
+      {
+        title: { type: String, trim: true },
+        percentage: { type: Number, min: 1, max: 100 },
+      },
+    ],
+    counterOffer: {
+      rate: { type: Number, default: null },
+      timeline: { type: String, default: '' },
+      note: { type: String, default: '' },
+      status: { type: String, enum: ['none', 'pending', 'accepted', 'declined'], default: 'none' },
+      offeredAt: { type: Date, default: null },
     },
     coverNote: {
       type: String,

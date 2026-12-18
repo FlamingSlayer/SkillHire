@@ -61,4 +61,74 @@ const getMatchBreakdown = asyncHandler(async (req, res) => {
   apiResponse(res, 200, true, 'Match breakdown retrieved', { matchInfo, feedbackBreakdown });
 });
 
-module.exports = { getRecommendedWorkers, getMatchBreakdown };
+// Natural-language talent search ("React + Node dev with verified JS badge, remote")
+const naturalLanguageSearch = asyncHandler(async (req, res) => {
+  const { prompt = '' } = req.body;
+  const text = String(prompt || '').trim();
+  if (!text) return apiResponse(res, 400, false, 'Search prompt is required');
+
+  const Skill = require('../models/Skill');
+  const User = require('../models/User');
+  const WorkerProfile = require('../models/WorkerProfile');
+  const WorkerSkill = require('../models/WorkerSkill');
+
+  const lower = text.toLowerCase();
+  const workType = lower.includes('onsite') ? 'onsite' : lower.includes('hybrid') ? 'hybrid' : lower.includes('remote') ? 'remote' : '';
+  const requireVerified = lower.includes('verified') || lower.includes('badge') || lower.includes('certified');
+
+  const allSkills = await Skill.find({ isActive: true }).select('name');
+  const matchedSkillDocs = allSkills.filter((s) => s.name && lower.includes(s.name.toLowerCase()));
+  const matchedSkillIds = matchedSkillDocs.map((s) => s._id);
+
+  const syntheticJob = {
+    requiredSkills: matchedSkillIds.map((id) => ({ skillId: id, level: 'intermediate' })),
+    workType: workType || 'remote',
+  };
+
+  const ranked = await getRankedWorkersForJob(syntheticJob);
+  const workerIds = ranked.map((r) => r.workerId);
+  const [users, profiles, skills] = await Promise.all([
+    User.find({ _id: { $in: workerIds }, isActive: true }).select('name avatar location isVerified'),
+    WorkerProfile.find({ userId: { $in: workerIds } }),
+    WorkerSkill.find({ workerId: { $in: workerIds } }).populate('skillId', 'name'),
+  ]);
+
+  const userMap = new Map(users.map((u) => [String(u._id), u]));
+  const profileMap = new Map(profiles.map((p) => [String(p.userId), p]));
+  const skillMap = new Map();
+  skills.forEach((ws) => {
+    const k = String(ws.workerId);
+    if (!skillMap.has(k)) skillMap.set(k, []);
+    skillMap.get(k).push(ws);
+  });
+
+  const workers = ranked
+    .map((rw) => {
+      const k = String(rw.workerId);
+      const user = userMap.get(k);
+      if (!user) return null;
+      const wsList = skillMap.get(k) || [];
+      if (requireVerified && !wsList.some((w) => w.verificationStatus && w.verificationStatus !== 'unverified')) {
+        return null;
+      }
+      return {
+        ...rw,
+        user,
+        profile: profileMap.get(k) || null,
+        skills: wsList,
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 20);
+
+  apiResponse(res, 200, true, 'Talent search completed', {
+    parsedFilters: {
+      skills: matchedSkillDocs.map((s) => s.name),
+      workType: workType || 'any',
+      requireVerified,
+    },
+    workers,
+  });
+});
+
+module.exports = { getRecommendedWorkers, getMatchBreakdown, naturalLanguageSearch };

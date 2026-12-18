@@ -132,6 +132,42 @@ const jobSchema = new mongoose.Schema(
         releasedAt: { type: Date },
       },
     ],
+    maxRevisions: {
+      type: Number,
+      default: 2,
+      min: 0,
+      max: 20,
+    },
+    revisionsUsed: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    billingType: {
+      type: String,
+      enum: ['fixed', 'hourly'],
+      default: 'fixed',
+    },
+    hourlyRate: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    weeklyHourCap: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    changeRequests: [
+      {
+        title: { type: String, required: true, trim: true },
+        description: { type: String, default: '' },
+        amount: { type: Number, required: true, min: 1 },
+        requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        status: { type: String, enum: ['pending', 'accepted', 'declined'], default: 'pending' },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   {
     timestamps: true,

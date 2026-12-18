@@ -14,6 +14,8 @@ module.exports = {
     APPLIED: 'applied',
     UNDER_REVIEW: 'under-review',
     SHORTLISTED: 'shortlisted',
+    INTERVIEWING: 'interviewing',
+    OFFER_SENT: 'offer-sent',
     ASSESSMENT: 'assessment',
     SELECTED: 'selected',
     REJECTED: 'rejected',

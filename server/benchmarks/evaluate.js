@@ -101,7 +101,7 @@ const dcg = (relevances) =>
 
     // (1) Newcomer neutral feedback
     assert.equal(computeDecayedFeedbackFromList([]), 50);
-    console.log('PASS [1/9]: Newcomer baseline feedback = 50/100');
+    console.log('PASS [1/10]: Newcomer baseline feedback = 50/100');
 
     // (2) Normalized invariance vs Bayesian dormancy shrinkage
     const now = new Date();
@@ -126,7 +126,7 @@ const dcg = (relevances) =>
     const shrunkDormant = computeDecayedFeedbackFromList(shiftedReviews, { applyShrinkage: true, now });
     assert.ok(shrunkDormant < shrunkActive, 'Bayesian shrinkage must pull dormant worker toward neutral prior');
     console.log(
-      `PASS [2/9]: Normalized invariance=${normActive.toFixed(2)}, Shrunk active=${shrunkActive.toFixed(2)} -> dormant=${shrunkDormant.toFixed(2)}`
+      `PASS [2/10]: Normalized invariance=${normActive.toFixed(2)}, Shrunk active=${shrunkActive.toFixed(2)} -> dormant=${shrunkDormant.toFixed(2)}`
     );
 
     // (3) Escrow state machine + 48h auto-release
@@ -168,7 +168,7 @@ const dcg = (relevances) =>
     await overdueEscrow.save();
     const autoCount = await processAutoReleaseEscrows();
     assert.equal(autoCount, 1);
-    console.log('PASS [3/9]: Escrow held->released, duplicate release blocked, refund & 48h auto-release verified');
+    console.log('PASS [3/10]: Escrow held->released, duplicate release blocked, refund & 48h auto-release verified');
 
     // (4) 5-factor match formula
     const scoreObj = computeMatchFromData(
@@ -178,7 +178,7 @@ const dcg = (relevances) =>
       job1
     );
     assert.equal(scoreObj.totalScore, 93);
-    console.log(`PASS [4/9]: 5-factor compatibility + newcomer boost verified (${scoreObj.totalScore}/100)`);
+    console.log(`PASS [4/10]: 5-factor compatibility + newcomer boost verified (${scoreObj.totalScore}/100)`);
 
     // (5) 2-strike MCQ cheating rejection
     const assessment = await Assessment.create({
@@ -208,7 +208,7 @@ const dcg = (relevances) =>
     assert.equal(proctorRes.status, 200);
     assert.equal(proctorRes.data.data.cheatingFlag, true);
     assert.equal(proctorRes.data.data.passed, false);
-    console.log('PASS [5/9]: Two-strike tab-switch enforcement rejected 100%-correct quiz');
+    console.log('PASS [5/10]: Two-strike tab-switch enforcement rejected 100%-correct quiz');
 
     // (6) Hardened node:vm sandbox pass/fail/block
     const chList = await request(baseUrl, 'GET', '/practical-challenges', undefined, workerToken);
@@ -241,11 +241,11 @@ const dcg = (relevances) =>
       vmBlock.status === 400 || vmBlock.data?.data?.allPassed === false,
       'Sandbox must block dynamic Function generation'
     );
-    console.log('PASS [6/9]: node:vm coding sandbox pass/fail & codeGeneration block verified');
+    console.log('PASS [6/10]: node:vm coding sandbox pass/fail & codeGeneration block verified');
 
     // (7) Email service dev fallback awareness
     assert.equal(typeof isSmtpConfigured(), 'boolean');
-    console.log(`PASS [7/9]: Email service configured=${isSmtpConfigured()} (clean dev fallback ready)`);
+    console.log(`PASS [7/10]: Email service configured=${isSmtpConfigured()} (clean dev fallback ready)`);
 
     // (8) Multi-language code runner language discovery & unconfigured Judge0 guard
     const langRes = await request(baseUrl, 'GET', '/practical-challenges/languages', undefined, workerToken);
@@ -259,9 +259,9 @@ const dcg = (relevances) =>
       workerToken
     );
     assert.equal(pyFail.status, 400);
-    console.log('PASS [8/9]: CodeRunner language discovery (4 languages) & Judge0 fallback guard verified');
+    console.log('PASS [8/10]: CodeRunner language discovery (4 languages) & Judge0 fallback guard verified');
 
-    // (9) Payment HMAC signature verification & sandbox wallet topup/withdraw
+    // (9) Payment HMAC verification, idempotency (replay guard), amount integrity & audit trail
     const sampleSig = computeHmacSha256('order_test_123|pay_test_456', 'unit_test_secret');
     assert.equal(
       verifyRazorpaySignature({
@@ -292,10 +292,22 @@ const dcg = (relevances) =>
       baseUrl,
       'POST',
       '/escrow/topup/verify',
-      { orderId: orderRes.data.data.orderId, paymentId: 'pay_sandbox_1', amount: 500 },
+      { orderId: orderRes.data.data.orderId, paymentId: 'pay_sandbox_1', amount: 999999 },
       employerToken
     );
     assert.equal(verifyRes.status, 200);
+    assert.equal(verifyRes.data.data.credited, 500, 'Must credit server-stored order amount, never tampered client amount');
+    const replayRes = await request(
+      baseUrl,
+      'POST',
+      '/escrow/topup/verify',
+      { orderId: orderRes.data.data.orderId, paymentId: 'pay_sandbox_1' },
+      employerToken
+    );
+    assert.equal(replayRes.status, 200);
+    assert.equal(replayRes.data.data.alreadyProcessed, true);
+    assert.equal(replayRes.data.data.walletBalance, verifyRes.data.data.walletBalance, 'Replay must not double-credit');
+
     const withdrawRes = await request(
       baseUrl,
       'POST',
@@ -304,7 +316,54 @@ const dcg = (relevances) =>
       workerToken
     );
     assert.equal(withdrawRes.status, 200);
-    console.log('PASS [9/9]: Payment HMAC verification, employer sandbox top-up & worker payout verified');
+    const walletAudit = await request(baseUrl, 'GET', '/escrow/wallet', undefined, workerToken);
+    assert.equal(walletAudit.data.data.walletTransactions.length, 1);
+    console.log('PASS [9/10]: Payment HMAC, replay idempotency, amount integrity & audit trail verified');
+
+    // (10) Raw-body webhook verification & strict production holdEscrow balance guard
+    const order2Res = await request(baseUrl, 'POST', '/escrow/topup/order', { amount: 300 }, employerToken);
+    const webhookBody = JSON.stringify({
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: 'pay_wh_1', order_id: order2Res.data.data.orderId } } },
+    });
+    const prevWhSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'bench_webhook_secret';
+    const badWh = await fetch(`${baseUrl}/escrow/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': 'bad_sig' },
+      body: webhookBody,
+    });
+    assert.equal(badWh.status, 400);
+    const goodWhSig = computeHmacSha256(webhookBody, 'bench_webhook_secret');
+    const goodWh = await fetch(`${baseUrl}/escrow/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': goodWhSig },
+      body: webhookBody,
+    });
+    assert.equal(goodWh.status, 200);
+    const whJson = await goodWh.json();
+    assert.equal(whJson.data.result.credited, 300);
+    if (prevWhSecret === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    else process.env.RAZORPAY_WEBHOOK_SECRET = prevWhSecret;
+
+    const brokeEmployer = await User.create({
+      name: 'Prod Broke Employer',
+      email: 'prod_broke@example.com',
+      password: 'password123',
+      role: 'employer',
+    });
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    let prodHoldBlocked = false;
+    try {
+      await holdEscrow(job1._id, brokeEmployer._id, worker._id, 1000);
+    } catch (e) {
+      prodHoldBlocked = e.statusCode === 400;
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+    }
+    assert.equal(prodHoldBlocked, true, 'Production holdEscrow must block insufficient balance');
+    console.log('PASS [10/10]: Raw-body Razorpay webhook & production insufficient-balance guard verified');
 
     // === 2. Controlled 10x30 Matching Precision Benchmark ===
     const syntheticCandidates = [];

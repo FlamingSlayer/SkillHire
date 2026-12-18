@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const EmployerProfile = require('../models/EmployerProfile');
 const WorkerProfile = require('../models/WorkerProfile');
+const WalletTransaction = require('../models/WalletTransaction');
 const { createNotification } = require('./notification.service');
 
 const MIN_TOPUP_INR = 100;
@@ -49,7 +50,11 @@ const verifyWebhookSignature = (
   secret = process.env.RAZORPAY_WEBHOOK_SECRET
 ) => {
   if (!secret || !rawBody || !signatureHeader) return false;
-  const payload = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody);
+  const payload = Buffer.isBuffer(rawBody)
+    ? rawBody
+    : typeof rawBody === 'string'
+      ? rawBody
+      : JSON.stringify(rawBody);
   const expected = computeHmacSha256(payload, secret);
   return safeHexCompare(expected, String(signatureHeader).trim());
 };
@@ -65,10 +70,11 @@ const validateAmount = (rawAmount) => {
 };
 
 /**
- * Create a Razorpay order when configured, or a sandbox order in non-production environments
+ * Create a Razorpay order when configured (or sandbox order in non-production) and persist authoritative amount
  */
-const createTopUpOrder = async ({ userId, amount: rawAmount }) => {
+const createTopUpOrder = async ({ userId, role = 'employer', amount: rawAmount }) => {
   const amount = validateAmount(rawAmount);
+  let orderResult;
 
   if (isRazorpayConfigured()) {
     const keyId = process.env.RAZORPAY_KEY_ID;
@@ -82,7 +88,7 @@ const createTopUpOrder = async ({ userId, amount: rawAmount }) => {
         Authorization: `Basic ${auth}`,
       },
       body: JSON.stringify({
-        amount: amount * 100, // Razorpay accepts paise
+        amount: amount * 100,
         currency: 'INR',
         receipt: `sh_${String(userId).slice(-8)}_${Date.now()}`,
         notes: { userId: String(userId), purpose: 'employer_wallet_topup' },
@@ -97,7 +103,7 @@ const createTopUpOrder = async ({ userId, amount: rawAmount }) => {
     }
 
     const order = await response.json();
-    return {
+    orderResult = {
       mode: 'razorpay',
       orderId: order.id,
       amount,
@@ -105,21 +111,109 @@ const createTopUpOrder = async ({ userId, amount: rawAmount }) => {
       currency: order.currency || 'INR',
       keyId,
     };
+  } else {
+    if (process.env.NODE_ENV === 'production') {
+      const err = new Error('Live payment gateway keys are not configured in production.');
+      err.statusCode = 503;
+      throw err;
+    }
+
+    orderResult = {
+      mode: 'sandbox',
+      orderId: `order_sandbox_${crypto.randomUUID()}`,
+      amount,
+      amountPaise: amount * 100,
+      currency: 'INR',
+      keyId: null,
+    };
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    const err = new Error('Live payment gateway keys are not configured in production.');
-    err.statusCode = 503;
+  await WalletTransaction.create({
+    userId,
+    role,
+    type: 'topup',
+    mode: orderResult.mode,
+    status: 'created',
+    amount,
+    currency: orderResult.currency,
+    orderId: orderResult.orderId,
+    notes: 'Employer wallet top-up order initiated',
+  });
+
+  return orderResult;
+};
+
+/**
+ * Idempotently finalize a top-up order using the server-stored transaction amount
+ */
+const settleTopUpTransaction = async ({ orderId, paymentId, userId = null, source = 'client' }) => {
+  const existingTx = await WalletTransaction.findOne({
+    orderId,
+    type: 'topup',
+    ...(userId ? { userId } : {}),
+  });
+
+  if (!existingTx) {
+    const err = new Error('Top-up order not found');
+    err.statusCode = 404;
     throw err;
   }
 
+  if (existingTx.status === 'completed') {
+    const profile = await EmployerProfile.findOne({ userId: existingTx.userId });
+    return {
+      alreadyProcessed: true,
+      walletBalance: profile?.walletBalance ?? 0,
+      credited: existingTx.amount,
+      mode: existingTx.mode,
+      referenceId: existingTx.paymentId || existingTx.orderId,
+    };
+  }
+
+  const claimed = await WalletTransaction.findOneAndUpdate(
+    { _id: existingTx._id, status: 'created' },
+    {
+      $set: {
+        status: 'completed',
+        ...(paymentId ? { paymentId } : {}),
+        notes: `Credited via ${source}`,
+      },
+    },
+    { new: true }
+  );
+
+  if (!claimed) {
+    const profile = await EmployerProfile.findOne({ userId: existingTx.userId });
+    return {
+      alreadyProcessed: true,
+      walletBalance: profile?.walletBalance ?? 0,
+      credited: existingTx.amount,
+      mode: existingTx.mode,
+      referenceId: existingTx.paymentId || existingTx.orderId,
+    };
+  }
+
+  const profile = await EmployerProfile.findOneAndUpdate(
+    { userId: claimed.userId },
+    { $inc: { walletBalance: claimed.amount } },
+    { new: true, upsert: true }
+  );
+
+  await createNotification(
+    claimed.userId,
+    'escrow-held',
+    'Wallet Credited',
+    `₹${claimed.amount} has been added to your SkillHire employer operating wallet.`,
+    'escrow',
+    claimed.userId
+  );
+
   return {
-    mode: 'sandbox',
-    orderId: `order_sandbox_${crypto.randomUUID()}`,
-    amount,
-    amountPaise: amount * 100,
-    currency: 'INR',
-    keyId: null,
+    alreadyProcessed: false,
+    walletBalance: profile.walletBalance,
+    credited: claimed.amount,
+    mode: claimed.mode,
+    referenceId: claimed.paymentId || claimed.orderId,
   };
 };
 
@@ -131,10 +225,7 @@ const verifyAndCreditTopUp = async ({
   orderId,
   paymentId,
   signature,
-  amount: rawAmount,
 }) => {
-  const amount = validateAmount(rawAmount);
-
   if (!orderId || typeof orderId !== 'string') {
     const err = new Error('orderId is required');
     err.statusCode = 400;
@@ -161,34 +252,108 @@ const verifyAndCreditTopUp = async ({
     }
   }
 
-  const profile = await EmployerProfile.findOneAndUpdate(
-    { userId },
-    { $inc: { walletBalance: amount } },
-    { new: true, upsert: true }
-  );
-
-  await createNotification(
+  return settleTopUpTransaction({
+    orderId,
+    paymentId: paymentId || `pay_sandbox_${Date.now()}`,
     userId,
-    'escrow-held',
-    'Wallet Credited',
-    `₹${amount} has been added to your SkillHire employer operating wallet.`,
-    'escrow',
-    userId
-  );
-
-  return {
-    walletBalance: profile.walletBalance,
-    credited: amount,
-    mode: isRazorpayConfigured() ? 'razorpay' : 'sandbox',
-    referenceId: paymentId || orderId,
-  };
+    source: isRazorpayConfigured() ? 'razorpay-checkout' : 'sandbox-checkout',
+  });
 };
 
 /**
- * Atomically deduct worker wallet balance for a payout withdrawal request
+ * Process Razorpay webhook events using raw-body HMAC verification
  */
-const requestWorkerWithdrawal = async ({ userId, amount: rawAmount, destination = 'Bank / UPI' }) => {
+const handleRazorpayWebhook = async (rawBody, signatureHeader) => {
+  if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
+    const err = new Error('RAZORPAY_WEBHOOK_SECRET is not configured');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const valid = verifyWebhookSignature(rawBody, signatureHeader);
+  if (!valid) {
+    const err = new Error('Invalid webhook signature');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const payload = JSON.parse(Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody));
+  const event = payload?.event;
+
+  if (event === 'payment.captured') {
+    const entity = payload?.payload?.payment?.entity;
+    const orderId = entity?.order_id;
+    const paymentId = entity?.id;
+    if (orderId) {
+      const result = await settleTopUpTransaction({
+        orderId,
+        paymentId,
+        source: 'razorpay-webhook',
+      });
+      return { event, handled: true, result };
+    }
+  }
+
+  if (event === 'payment.failed') {
+    const entity = payload?.payload?.payment?.entity;
+    if (entity?.order_id) {
+      await WalletTransaction.findOneAndUpdate(
+        { orderId: entity.order_id, status: 'created' },
+        { $set: { status: 'failed', paymentId: entity.id, notes: entity.error_description || 'Payment failed' } }
+      );
+      return { event, handled: true };
+    }
+  }
+
+  if (event === 'payout.processed' || event === 'payout.reversed') {
+    const entity = payload?.payload?.payout?.entity;
+    const payoutId = entity?.id;
+    if (payoutId) {
+      if (event === 'payout.processed') {
+        await WalletTransaction.findOneAndUpdate(
+          { payoutId, type: 'withdrawal', status: 'queued' },
+          { $set: { status: 'completed', notes: 'Payout settled via RazorpayX webhook' } }
+        );
+      } else {
+        const failedTx = await WalletTransaction.findOneAndUpdate(
+          { payoutId, type: 'withdrawal', status: { $in: ['queued', 'completed'] } },
+          { $set: { status: 'failed', notes: 'Payout reversed; amount returned to worker wallet' } },
+          { new: true }
+        );
+        if (failedTx) {
+          await WorkerProfile.findOneAndUpdate(
+            { userId: failedTx.userId },
+            { $inc: { walletBalance: failedTx.amount } }
+          );
+          await createNotification(
+            failedTx.userId,
+            'payment-released',
+            'Payout Reversed',
+            `₹${failedTx.amount} payout (${payoutId}) was reversed and returned to your wallet balance.`,
+            'escrow',
+            failedTx.userId
+          );
+        }
+      }
+      return { event, handled: true };
+    }
+  }
+
+  return { event: event || 'unknown', handled: false };
+};
+
+/**
+ * Atomically deduct worker wallet balance and create withdrawal audit record
+ */
+const requestWorkerWithdrawal = async ({ userId, amount: rawAmount, destination = 'Verified Bank / UPI' }) => {
   const amount = validateAmount(rawAmount);
+  const cleanDestination = String(destination || 'Verified Bank / UPI').trim().slice(0, 80);
+
+  if (process.env.NODE_ENV === 'production' && !isRazorpayConfigured()) {
+    const err = new Error('Live payment gateway keys are not configured for production payouts.');
+    err.statusCode = 503;
+    throw err;
+  }
 
   const updatedProfile = await WorkerProfile.findOneAndUpdate(
     { userId, walletBalance: { $gte: amount } },
@@ -203,12 +368,27 @@ const requestWorkerWithdrawal = async ({ userId, amount: rawAmount, destination 
   }
 
   const referenceId = `payout_${crypto.randomBytes(6).toString('hex')}`;
+  const mode = isRazorpayConfigured() ? 'razorpay' : 'sandbox';
+  const status = isRazorpayConfigured() ? 'queued' : 'completed';
+
+  await WalletTransaction.create({
+    userId,
+    role: 'worker',
+    type: 'withdrawal',
+    mode,
+    status,
+    amount,
+    currency: 'INR',
+    payoutId: referenceId,
+    destination: cleanDestination,
+    notes: status === 'queued' ? 'Queued for bank/UPI payout settlement' : 'Completed in sandbox mode',
+  });
 
   await createNotification(
     userId,
     'payment-released',
     'Withdrawal Initiated',
-    `₹${amount} withdrawal to ${String(destination).slice(0, 60)} initiated (Ref: ${referenceId}).`,
+    `₹${amount} withdrawal to ${cleanDestination} initiated (Ref: ${referenceId}).`,
     'escrow',
     userId
   );
@@ -221,6 +401,10 @@ const requestWorkerWithdrawal = async ({ userId, amount: rawAmount, destination 
   };
 };
 
+const getWalletTransactions = async (userId, limit = 25) => {
+  return WalletTransaction.find({ userId }).sort({ createdAt: -1 }).limit(limit);
+};
+
 module.exports = {
   MIN_TOPUP_INR,
   MAX_TOPUP_INR,
@@ -231,5 +415,7 @@ module.exports = {
   verifyWebhookSignature,
   createTopUpOrder,
   verifyAndCreditTopUp,
+  handleRazorpayWebhook,
   requestWorkerWithdrawal,
+  getWalletTransactions,
 };

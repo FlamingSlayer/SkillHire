@@ -46,8 +46,12 @@ const employerProfileSchema = new mongoose.Schema(
     paymentReliability: { type: Number, default: 0, min: 0, max: 5 },
     professionalism: { type: Number, default: 0, min: 0, max: 5 },
 
-    // Escrow & Wallet (seeded with test balance for easy hiring)
-    walletBalance: { type: Number, default: 50000, min: 0 },
+    // Escrow & Wallet (starts at ₹0 in production; seeded demo balance in non-production)
+    walletBalance: {
+      type: Number,
+      default: () => (process.env.NODE_ENV === 'production' ? 0 : 50000),
+      min: 0,
+    },
     escrowHeld: { type: Number, default: 0, min: 0 },
   },
   {

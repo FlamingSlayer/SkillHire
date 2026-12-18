@@ -9,23 +9,47 @@ const { createNotification } = require('./notification.service');
 /**
  * Lock funds in escrow when a job is assigned or flash task accepted
  */
-const holdEscrow = async (jobId, employerId, workerId, amount) => {
+const holdEscrow = async (jobId, employerId, workerId, rawAmount) => {
   try {
-    let employerProfile = await EmployerProfile.findOne({ userId: employerId });
-    if (!employerProfile) {
-      employerProfile = await EmployerProfile.create({ userId: employerId, walletBalance: 50000 });
+    const amount = Number(rawAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      const err = new Error('Escrow amount must be a positive number');
+      err.statusCode = 400;
+      throw err;
     }
 
-    // Auto-topup for seamless demo experience if balance is lower than amount
-    if (employerProfile.walletBalance < amount) {
-      employerProfile.walletBalance += (amount + 10000);
+    const isProd = process.env.NODE_ENV === 'production';
+
+    if (isProd) {
+      // Production: never invent balances or bypass insufficient funds
+      const updatedEmployer = await EmployerProfile.findOneAndUpdate(
+        { userId: employerId, walletBalance: { $gte: amount } },
+        { $inc: { walletBalance: -amount, escrowHeld: amount } },
+        { new: true }
+      );
+      if (!updatedEmployer) {
+        const err = new Error(
+          `Insufficient employer wallet balance (₹${amount} required). Please credit your wallet before assigning work.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+    } else {
+      let employerProfile = await EmployerProfile.findOne({ userId: employerId });
+      if (!employerProfile) {
+        employerProfile = await EmployerProfile.create({ userId: employerId, walletBalance: 50000 });
+      }
+
+      // Auto-topup only for local/non-production demo convenience
+      if (employerProfile.walletBalance < amount) {
+        employerProfile.walletBalance += amount + 10000;
+        await employerProfile.save();
+      }
+
+      employerProfile.walletBalance = Math.max(0, employerProfile.walletBalance - amount);
+      employerProfile.escrowHeld = (employerProfile.escrowHeld || 0) + amount;
       await employerProfile.save();
     }
-
-    // Deduct available balance and hold in escrow
-    employerProfile.walletBalance = Math.max(0, employerProfile.walletBalance - amount);
-    employerProfile.escrowHeld = (employerProfile.escrowHeld || 0) + amount;
-    await employerProfile.save();
 
     // Update worker's incoming escrow held
     await WorkerProfile.findOneAndUpdate(

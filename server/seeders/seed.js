@@ -32,6 +32,10 @@ const Report = require('../models/Report');
 
 const seedDB = async () => {
   try {
+    if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
+      throw new Error('Refusing to run destructive seedDB() in production without --force flag.');
+    }
+
     if (mongoose.connection.readyState !== 1) {
       await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/hiring-platform');
     }

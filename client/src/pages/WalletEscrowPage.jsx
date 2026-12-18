@@ -17,6 +17,7 @@ export default function WalletEscrowPage() {
     walletBalance: 0,
     escrowHeld: 0,
     transactions: [],
+    walletTransactions: [],
     currency: '₹',
     gateway: { gateway: 'sandbox', configured: false },
   });
@@ -58,6 +59,16 @@ export default function WalletEscrowPage() {
     }
   };
 
+  const loadRazorpayCheckout = () =>
+    new Promise((resolve) => {
+      if (window.Razorpay) return resolve(true);
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
   const handleEmployerTopUp = async (e) => {
     e.preventDefault();
     const amount = Number(walletActionAmount);
@@ -70,7 +81,12 @@ export default function WalletEscrowPage() {
       const orderRes = await escrowAPI.createTopUpOrder(amount);
       const order = orderRes.data?.data;
 
-      if (order?.mode === 'razorpay' && window.Razorpay) {
+      if (order?.mode === 'razorpay') {
+        const loaded = await loadRazorpayCheckout();
+        if (!loaded || !window.Razorpay) {
+          toast.error('Could not load Razorpay Checkout script');
+          return;
+        }
         const rzp = new window.Razorpay({
           key: order.keyId,
           amount: order.amountPaise,
@@ -267,6 +283,51 @@ export default function WalletEscrowPage() {
                     : 'Request Payout'}
               </Button>
             </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Wallet Top-Ups & Withdrawals Audit History */}
+      {Array.isArray(data.walletTransactions) && data.walletTransactions.length > 0 && (
+        <Card className="border-border bg-card">
+          <CardHeader className="border-b border-border/50 pb-4">
+            <CardTitle className="text-base font-semibold">
+              Wallet Top-Ups & Payout History ({data.walletTransactions.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="pb-2.5 font-medium">Type</th>
+                    <th className="pb-2.5 font-medium">Amount</th>
+                    <th className="pb-2.5 font-medium">Mode</th>
+                    <th className="pb-2.5 font-medium">Status</th>
+                    <th className="pb-2.5 font-medium">Reference</th>
+                    <th className="pb-2.5 font-medium">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {data.walletTransactions.map((wt) => (
+                    <tr key={wt._id}>
+                      <td className="py-2.5 capitalize font-medium text-foreground">{wt.type}</td>
+                      <td className="py-2.5 font-semibold text-foreground">
+                        {data.currency}{Number(wt.amount || 0).toLocaleString()}
+                      </td>
+                      <td className="py-2.5 uppercase text-muted-foreground">{wt.mode}</td>
+                      <td className="py-2.5 capitalize text-muted-foreground">{wt.status}</td>
+                      <td className="py-2.5 font-mono text-[11px] text-muted-foreground">
+                        {wt.paymentId || wt.payoutId || wt.orderId || '-'}
+                      </td>
+                      <td className="py-2.5 text-muted-foreground">
+                        {new Date(wt.createdAt).toLocaleDateString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       )}

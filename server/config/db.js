@@ -1,15 +1,26 @@
 const mongoose = require('mongoose');
 
 const connectDB = async () => {
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (isProd && !process.env.MONGODB_URI) {
+    throw new Error('MONGODB_URI is required when NODE_ENV=production.');
+  }
+
   const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/hiring-platform';
 
   try {
     const conn = await mongoose.connect(uri, {
-      serverSelectionTimeoutMS: 2000,
+      serverSelectionTimeoutMS: isProd ? 5000 : 2000,
     });
-    console.log(`✅ Local MongoDB Connected: ${conn.connection.host}`);
+    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
     return conn;
   } catch (error) {
+    if (isProd) {
+      console.error('❌ Production MongoDB connection failed:', error.message);
+      throw new Error(`Unable to connect to production MongoDB: ${error.message}`, { cause: error });
+    }
+
     console.warn(`⚠️  Local MongoDB Connection Notice: ${error.message}`);
     console.log('🔄 Starting In-Memory MongoDB Fallback Server...');
 

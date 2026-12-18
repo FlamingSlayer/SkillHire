@@ -119,6 +119,17 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
       return apiResponse(res, 400, false, 'This job is closed or required number of workers already hired');
     }
 
+    // Smart Escrow: Lock employer funds before finalizing worker assignment
+    try {
+      await holdEscrow(job._id, req.user._id, application.workerId, job.budget);
+    } catch (escrowErr) {
+      await Job.findByIdAndUpdate(job._id, {
+        $inc: { hiredCount: -1 },
+        $set: { status: 'open' },
+      });
+      return apiResponse(res, escrowErr.statusCode || 400, false, escrowErr.message);
+    }
+
     if ((job.hiredCount || 0) >= (job.workersNeeded || 1)) {
       job.status = 'in-progress';
       await job.save();
@@ -132,13 +143,6 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
       workerId: application.workerId,
       dueDate: job.deadline,
     });
-
-    // Smart Escrow: Lock employer funds safely for worker
-    try {
-      await holdEscrow(job._id, req.user._id, application.workerId, job.budget);
-    } catch (escrowErr) {
-      console.warn('Escrow hold warning:', escrowErr.message);
-    }
 
     await createNotification(
       application.workerId,

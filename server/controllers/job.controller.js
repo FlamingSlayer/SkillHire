@@ -247,6 +247,18 @@ const createFlashTask = asyncHandler(async (req, res) => {
     return apiResponse(res, 400, false, 'Flash task budget must be a positive number');
   }
 
+  if (process.env.NODE_ENV === 'production') {
+    const employerProfile = await EmployerProfile.findOne({ userId: req.user._id });
+    if (!employerProfile || employerProfile.walletBalance < numericBudget) {
+      return apiResponse(
+        res,
+        400,
+        false,
+        `Insufficient wallet balance (₹${numericBudget} required) to broadcast this Flash Task.`
+      );
+    }
+  }
+
   const hours = Math.max(1, Math.min(24, parseInt(durationHours) || 2));
   const deadline = new Date(Date.now() + hours * 3600 * 1000);
   const expiresAt = new Date(Date.now() + 2 * 3600 * 1000); // Listing stays live for 2 hours
@@ -315,6 +327,18 @@ const claimFlashTask = asyncHandler(async (req, res) => {
     return apiResponse(res, 409, false, 'Flash task is expired, no longer available, or was already claimed!');
   }
 
+  const employerUserId = job.employerId?._id || job.employerId;
+
+  // Secure funds in Escrow before finalizing assignment (roll back claim if insufficient in production)
+  if (employerUserId) {
+    try {
+      await holdEscrow(job._id, employerUserId, workerId, job.budget);
+    } catch (escrowErr) {
+      await Job.findByIdAndUpdate(job._id, { status: 'open', hiredCount: 0 });
+      return apiResponse(res, escrowErr.statusCode || 400, false, escrowErr.message);
+    }
+  }
+
   // Create active Job Assignment
   const dueDate = new Date(Date.now() + (job.durationHours || 2) * 3600 * 1000);
   const assignment = await JobAssignment.create({
@@ -324,16 +348,7 @@ const claimFlashTask = asyncHandler(async (req, res) => {
     dueDate,
   });
 
-  const employerUserId = job.employerId?._id || job.employerId;
-
-  // Automatically secure funds in Escrow
   if (employerUserId) {
-    try {
-      await holdEscrow(job._id, employerUserId, workerId, job.budget);
-    } catch (escrowErr) {
-      console.warn('Flash task escrow hold note:', escrowErr.message);
-    }
-
     // Notify employer immediately
     await createNotification(
       employerUserId,

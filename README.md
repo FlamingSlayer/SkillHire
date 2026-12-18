@@ -243,13 +243,12 @@ The client and API can be deployed separately. Configure the client host to serv
 
 Before deploying:
 
-1. Set `NODE_ENV=production` and a production `CLIENT_URL` on the API.
-2. Set `MONGODB_URI` to a persistent MongoDB database.
-3. Generate strong, unique `JWT_SECRET` and `JWT_REFRESH_SECRET` values.
-4. Build the client with `npm run build` from `client` and deploy the `client/dist` output.
-5. Start the API with `npm start` from `server`.
-
-Do not use the in-memory database fallback for production; its data is temporary.
+1. Set `NODE_ENV=production` and a production `CLIENT_URL` on the API (supports comma-separated origins).
+2. Set `MONGODB_URI` to a persistent MongoDB database (production fails fast if MongoDB is unreachable; in-memory fallback and seeding are disabled).
+3. Generate strong, unique `JWT_SECRET` and `JWT_REFRESH_SECRET` values (minimum 24 characters; server blocks startup if placeholder values are left in production).
+4. Configure live `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` (pointing Razorpay webhooks to `POST /api/escrow/webhook`), plus `SMTP_*` credentials and optional `JUDGE0_*` runner keys. Employer wallets start at `₹0` in production and enforce strict balance checks before hiring or broadcasting flash tasks.
+5. Build the client with `npm run build` from `client` and deploy the `client/dist` output.
+6. Start the API with `npm start` from `server`.
 
 ---
 

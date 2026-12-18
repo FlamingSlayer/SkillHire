@@ -16,6 +16,23 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const app = express();
 const server = http.createServer(app);
+const isProd = process.env.NODE_ENV === 'production';
+
+if (isProd) {
+  app.set('trust proxy', 1);
+}
+
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const corsOriginCheck = (origin, callback) => {
+  if (!origin || allowedOrigins.includes(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error(`Origin ${origin} is not allowed by CORS`));
+};
 
 // Socket.io setup for real-time chat & live events
 let io;
@@ -23,7 +40,7 @@ try {
   const { Server } = require('socket.io');
   io = new Server(server, {
     cors: {
-      origin: process.env.CLIENT_URL || 'http://localhost:5173',
+      origin: allowedOrigins,
       methods: ['GET', 'POST'],
       credentials: true,
     },
@@ -107,12 +124,11 @@ try {
 // Security middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: corsOriginCheck,
   credentials: true,
 }));
 
 // Rate limiting
-const isProd = process.env.NODE_ENV === 'production';
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: isProd ? 250 : 1000,
@@ -133,6 +149,10 @@ app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/auth/reset-password', authLimiter);
+
+// Payment gateway raw webhook (must precede express.json() for HMAC verification)
+const { handlePaymentWebhook } = require('./controllers/escrow.controller');
+app.post('/api/escrow/webhook', express.raw({ type: 'application/json' }), handlePaymentWebhook);
 
 // Body parsing
 app.use(express.json({ limit: '10mb' }));
@@ -180,8 +200,42 @@ app.use((req, res) => {
 // Global error handler
 app.use(errorHandler);
 
+const validateProductionEnvironment = () => {
+  if (!isProd) return;
+  const insecureDefaults = [
+    'replace-with-a-long-random-secret',
+    'replace-with-another-long-random-secret',
+    'change-me-in-production-access-secret',
+    'change-me-in-production-refresh-secret',
+  ];
+
+  const requiredChecks = [
+    { key: 'MONGODB_URI', val: process.env.MONGODB_URI },
+    { key: 'CLIENT_URL', val: process.env.CLIENT_URL },
+    { key: 'JWT_SECRET', val: process.env.JWT_SECRET, minLen: 24 },
+    { key: 'JWT_REFRESH_SECRET', val: process.env.JWT_REFRESH_SECRET, minLen: 24 },
+  ];
+
+  for (const item of requiredChecks) {
+    if (!item.val || insecureDefaults.includes(item.val)) {
+      throw new Error(`Production startup blocked: ${item.key} is missing or uses an example placeholder.`);
+    }
+    if (item.minLen && item.val.length < item.minLen) {
+      throw new Error(`Production startup blocked: ${item.key} must be at least ${item.minLen} characters.`);
+    }
+  }
+
+  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+    console.warn('⚠️  Production notice: RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET unset — wallet top-ups and payouts are disabled.');
+  }
+  if (!process.env.SMTP_HOST) {
+    console.warn('⚠️  Production notice: SMTP_HOST unset — transactional password reset emails cannot be delivered.');
+  }
+};
+
 const PORT = process.env.PORT || 5000;
 const startServer = async () => {
+  validateProductionEnvironment();
   await connectDB();
   const { startEscrowScheduler, processAutoReleaseEscrows } = require('./services/escrow.service');
   await processAutoReleaseEscrows().catch((err) => console.warn('Initial escrow sweep error:', err.message));

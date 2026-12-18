@@ -7,7 +7,9 @@ const {
   getGatewayStatus,
   createTopUpOrder,
   verifyAndCreditTopUp,
+  handleRazorpayWebhook,
   requestWorkerWithdrawal,
+  getWalletTransactions,
 } = require('../services/payment.service');
 
 // Get wallet summary & escrow transactions
@@ -30,7 +32,8 @@ const getWalletSummary = asyncHandler(async (req, res) => {
       .sort({ createdAt: -1 });
   } else {
     const profile = await EmployerProfile.findOne({ userId });
-    walletBalance = profile?.walletBalance ?? 50000;
+    const defaultBalance = process.env.NODE_ENV === 'production' ? 0 : 50000;
+    walletBalance = profile?.walletBalance ?? defaultBalance;
     escrowHeld = profile?.escrowHeld ?? 0;
 
     transactions = await Escrow.find({ employerId: userId })
@@ -39,10 +42,13 @@ const getWalletSummary = asyncHandler(async (req, res) => {
       .sort({ createdAt: -1 });
   }
 
+  const walletTransactions = await getWalletTransactions(userId);
+
   apiResponse(res, 200, true, 'Wallet summary retrieved', {
     walletBalance,
     escrowHeld,
     transactions,
+    walletTransactions,
     currency: '₹',
     gateway: getGatewayStatus(),
   });
@@ -58,6 +64,7 @@ const createWalletTopUpOrder = asyncHandler(async (req, res) => {
   try {
     const order = await createTopUpOrder({
       userId: req.user._id,
+      role: req.user.role,
       amount: req.body?.amount,
     });
     apiResponse(res, 201, true, 'Top-up order created', order);
@@ -91,6 +98,17 @@ const withdrawWorkerWallet = asyncHandler(async (req, res) => {
       destination: req.body?.destination || 'Verified Bank / UPI',
     });
     apiResponse(res, 200, true, `Withdrawal of ₹${result.withdrawn} initiated`, result);
+  } catch (error) {
+    apiResponse(res, error.statusCode || 400, false, error.message);
+  }
+});
+
+// Public raw-body webhook for Razorpay payment & payout events
+const handlePaymentWebhook = asyncHandler(async (req, res) => {
+  try {
+    const signature = req.headers['x-razorpay-signature'];
+    const result = await handleRazorpayWebhook(req.body, signature);
+    apiResponse(res, 200, true, 'Webhook processed', result);
   } catch (error) {
     apiResponse(res, error.statusCode || 400, false, error.message);
   }
@@ -142,6 +160,7 @@ module.exports = {
   createWalletTopUpOrder,
   verifyWalletTopUp,
   withdrawWorkerWallet,
+  handlePaymentWebhook,
   releaseEscrowByJob,
   getJobEscrow,
 };

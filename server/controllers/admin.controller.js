@@ -244,12 +244,12 @@ const getAuditLogs = asyncHandler(async (req, res) => {
 
 // Admin provider readiness checklist (booleans only, never leaks secrets)
 const getSystemStatus = asyncHandler(async (req, res) => {
-  const { isEmailConfigured } = require('../services/email.service');
+  const { isSmtpConfigured } = require('../services/email.service');
   apiResponse(res, 200, true, 'System status retrieved', {
     environment: process.env.NODE_ENV || 'development',
     providers: {
       mongodbUri: Boolean(process.env.MONGODB_URI),
-      smtp: isEmailConfigured(),
+      smtp: isSmtpConfigured(),
       razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
       razorpayWebhook: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
       judge0: Boolean(process.env.JUDGE0_API_KEY && process.env.JUDGE0_API_URL),

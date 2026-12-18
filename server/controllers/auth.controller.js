@@ -547,8 +547,8 @@ const sendEmailVerificationOtp = asyncHandler(async (req, res) => {
   user.emailVerificationExpire = new Date(Date.now() + 15 * 60 * 1000);
   await user.save({ validateBeforeSave: false });
 
-  const { sendEmail, isEmailConfigured } = require('../services/email.service');
-  const smtpReady = isEmailConfigured();
+  const { sendEmail, isSmtpConfigured } = require('../services/email.service');
+  const smtpReady = isSmtpConfigured();
   if (smtpReady) {
     await sendEmail({
       to: user.email,

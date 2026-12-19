@@ -1,25 +1,22 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
-  Briefcase, Users, TrendingUp, Star, CheckCircle2, Plus, ArrowRight
+  Briefcase, Users, TrendingUp, Star, Plus, ArrowRight, CheckCircle2, Sparkles
 } from 'lucide-react';
 import { analyticsAPI } from '@/services/api';
 import {
-  ResponsiveContainer, BarChart, Bar, AreaChart, Area,
-  RadialBarChart, RadialBar, PolarAngleAxis,
-  XAxis, YAxis, CartesianGrid, Tooltip
+  ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
+  CartesianGrid, Tooltip
 } from 'recharts';
 
 const tooltipStyle = {
-  background: 'hsl(var(--card))',
-  border: '1px solid hsl(var(--border))',
+  background: '#111827',
+  border: '1px solid #374151',
   borderRadius: '8px',
   fontSize: 12,
-  color: 'hsl(var(--foreground))',
-  boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
+  color: '#F9FAFB',
 };
 
 const STATUS_META = {
@@ -50,10 +47,10 @@ export default function EmployerAnalyticsPage() {
 
   if (!data) {
     return (
-      <Card className="p-12 text-center">
-        <p className="font-semibold text-foreground">No hiring analytics yet</p>
-        <p className="text-sm text-muted-foreground mt-1">Post your first job to start tracking applicants and conversion rates.</p>
-        <Link to="/employer/post-job" className="inline-block mt-4">
+      <Card className="p-12 text-center space-y-3">
+        <p className="font-bold text-lg">No hiring insights yet</p>
+        <p className="text-sm text-muted-foreground">Post your first job to unlock live funnel metrics and applicant analytics.</p>
+        <Link to="/employer/post-job" className="inline-block">
           <Button size="sm"><Plus size={14} className="mr-1.5" /> Post a Job</Button>
         </Link>
       </Card>
@@ -67,37 +64,27 @@ export default function EmployerAnalyticsPage() {
   const hired = funnel.selected || 0;
   const convRate = Math.round(Number(funnel.conversionRate) || 0);
   const statusList = data.statusBreakdown || [];
-  const totalStatusCount = statusList.reduce((sum, s) => sum + (s.count || 0), 0);
-
-  const radialData = [{ name: 'Conversion', value: Math.min(100, convRate), fill: convRate >= 25 ? '#059669' : '#EA580C' }];
-
-  const kpis = [
-    { label: 'Jobs Posted', value: metrics.totalJobsPosted || 0, sub: 'All-time listings', icon: Briefcase, tone: 'text-sky-600 bg-sky-500/10' },
-    { label: 'Completed Jobs', value: metrics.totalJobsCompleted || 0, sub: 'Successfully closed', icon: CheckCircle2, tone: 'text-emerald-600 bg-emerald-500/10' },
-    { label: 'Applications', value: applied, sub: `${shortlisted} shortlisted`, icon: Users, tone: 'text-primary bg-primary/10' },
-    { label: 'Company Rating', value: (metrics.overallRating || 0).toFixed(1), sub: 'From hired specialists', icon: Star, tone: 'text-amber-500 bg-amber-500/10' },
-  ];
-
-  const stages = [
-    { label: 'Applied', count: applied, note: 'Total candidates received', tone: 'border-orange-500/30 bg-orange-500/5' },
-    { label: 'Shortlisted', count: shortlisted, note: applied > 0 ? `${Math.round((shortlisted / applied) * 100)}% of applicants` : 'No applicants yet', tone: 'border-amber-500/30 bg-amber-500/5' },
-    { label: 'Hired', count: hired, note: shortlisted > 0 ? `${Math.round((hired / shortlisted) * 100)}% of shortlisted` : 'No hires yet', tone: 'border-emerald-500/30 bg-emerald-500/5' },
-  ];
+  const totalStatus = statusList.reduce((sum, s) => sum + (s.count || 0), 0);
+  const monthlyJobs = data.monthlyJobsPosted || [];
+  const avgApplicants = metrics.totalJobsPosted > 0 ? (applied / metrics.totalJobsPosted).toFixed(1) : '0.0';
 
   return (
-    <div className="space-y-6">
-      {/* Executive Hero Summary */}
-      <Card className="border-border bg-card">
-        <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <Badge variant="outline" className="text-[11px] font-medium border-primary/40 text-primary">
-              Company Hiring Report
-            </Badge>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Hiring Analytics</h1>
-            <p className="text-sm text-muted-foreground">
+    <div className="space-y-5">
+      {/* Bold Dark Executive Hero */}
+      <div className="rounded-xl bg-[#111827] text-white p-6 md:p-7 border border-white/10 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-orange-400">
+              <TrendingUp size={13} /> Company Hiring Insights
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              {convRate}%
+              <span className="text-sm font-normal text-slate-400 ml-2">applicant-to-hire conversion</span>
+            </h1>
+            <p className="text-sm text-slate-300 max-w-xl">
               {applied > 0
-                ? `You have turned ${applied} application${applied === 1 ? '' : 's'} into ${hired} hire${hired === 1 ? '' : 's'} (${convRate}% conversion).`
-                : 'Post a role to see candidate pipeline and hiring efficiency live.'}
+                ? `${applied} applications received across ${metrics.totalJobsPosted || 0} posted roles (${avgApplicants} avg per job).`
+                : 'Post a role to start tracking candidates, response speed, and hiring outcomes.'}
             </p>
             <div className="pt-1">
               <Link to="/employer/post-job">
@@ -108,174 +95,154 @@ export default function EmployerAnalyticsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4 p-4 rounded-xl bg-secondary/40 border border-border shrink-0">
-            <div className="w-24 h-24 relative">
-              <ResponsiveContainer width="100%" height="100%">
-                <RadialBarChart
-                  innerRadius="72%"
-                  outerRadius="100%"
-                  data={radialData}
-                  startAngle={90}
-                  endAngle={-270}
-                >
-                  <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-                  <RadialBar dataKey="value" cornerRadius={8} background={{ fill: 'hsl(var(--border))' }} />
-                </RadialBarChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-bold text-foreground">{convRate}%</span>
-                <span className="text-[10px] text-muted-foreground">hire rate</span>
-              </div>
+          <div className="grid grid-cols-3 gap-3 shrink-0">
+            <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+              <p className="text-2xl font-bold text-orange-400">{metrics.totalJobsPosted || 0}</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Posted</p>
             </div>
-            <div>
-              <p className="text-sm font-bold text-foreground">Conversion Rate</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{hired} hired out of {applied}</p>
-              <p className="text-xs text-muted-foreground">{metrics.totalJobsCompleted || 0} completed jobs</p>
+            <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+              <p className="text-2xl font-bold text-emerald-400">{metrics.totalJobsCompleted || 0}</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Completed</p>
+            </div>
+            <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+              <p className="text-2xl font-bold text-amber-400 flex items-center justify-center gap-1">
+                <Star size={16} className="fill-amber-400" />
+                {(metrics.overallRating || 0).toFixed(1)}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Rating</p>
             </div>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Clean 4-Card KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi) => (
-          <Card key={kpi.label} className="border-border bg-card">
-            <CardContent className="p-5 flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
-                <p className="text-2xl font-bold text-foreground mt-1">{kpi.value}</p>
-                <p className="text-xs text-muted-foreground mt-1">{kpi.sub}</p>
-              </div>
-              <div className={`p-2.5 rounded-lg shrink-0 ${kpi.tone}`}>
-                <kpi.icon size={18} />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        </div>
       </div>
 
-      {/* Step-by-Step Hiring Funnel */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Users size={16} className="text-primary" /> Hiring Conversion Flow
-          </CardTitle>
-          <CardDescription>How candidates move through your selection stages</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
-            {stages.map((st, idx) => (
-              <div key={st.label} className="relative flex items-center gap-2">
-                <div className={`flex-1 p-4 rounded-xl border ${st.tone}`}>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{st.label}</p>
-                  <p className="text-3xl font-bold text-foreground mt-1">{st.count}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{st.note}</p>
+      {/* Bento Grid: Funnel + Portfolio Mix + Next Action */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* 1. Candidate Funnel */}
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Users size={16} className="text-primary" /> Hiring Pipeline
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3.5">
+            {[
+              { label: 'Applications', count: applied, pct: applied > 0 ? 100 : 0, color: 'bg-orange-500' },
+              { label: 'Shortlisted', count: shortlisted, pct: applied > 0 ? Math.round((shortlisted / applied) * 100) : 0, color: 'bg-amber-500' },
+              { label: 'Hired', count: hired, pct: applied > 0 ? Math.round((hired / applied) * 100) : 0, color: 'bg-emerald-600' },
+            ].map((s) => (
+              <div key={s.label} className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="font-medium">{s.label}</span>
+                  <span className="font-mono font-bold">{s.count} <span className="text-muted-foreground font-normal">({s.pct}%)</span></span>
                 </div>
-                {idx < stages.length - 1 && (
-                  <ArrowRight size={18} className="hidden md:block text-muted-foreground shrink-0" />
-                )}
+                <div className="h-2.5 w-full rounded-full bg-secondary overflow-hidden">
+                  <div className={`h-full rounded-full ${s.color}`} style={{ width: `${s.count > 0 ? Math.max(s.pct, 6) : 0}%` }} />
+                </div>
               </div>
             ))}
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
 
-      {/* Stacked Status Breakdown Bar */}
-      {totalStatusCount > 0 && (
-        <Card>
+        {/* 2. Job Portfolio Breakdown */}
+        <Card className="border-border bg-card">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Briefcase size={16} className="text-sky-600" /> Job Portfolio Status
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Briefcase size={16} className="text-sky-600" /> Job Status Mix
             </CardTitle>
-            <CardDescription>{totalStatusCount} total contracts across every stage</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="h-4 w-full rounded-full overflow-hidden flex bg-secondary">
-              {statusList.map((entry) => {
-                const pct = (entry.count / totalStatusCount) * 100;
-                const meta = STATUS_META[entry.status] || { bar: 'bg-slate-500' };
-                return (
-                  <div
-                    key={entry.status}
-                    className={`h-full ${meta.bar} transition-all`}
-                    style={{ width: `${pct}%` }}
-                    title={`${entry.status}: ${entry.count}`}
-                  />
-                );
-              })}
+            {totalStatus > 0 ? (
+              <>
+                <div className="h-4 w-full rounded-full overflow-hidden flex bg-secondary">
+                  {statusList.map((entry) => {
+                    const meta = STATUS_META[entry.status] || { bar: 'bg-slate-500' };
+                    return (
+                      <div
+                        key={entry.status}
+                        className={`h-full ${meta.bar}`}
+                        style={{ width: `${(entry.count / totalStatus) * 100}%` }}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  {statusList.map((entry) => {
+                    const meta = STATUS_META[entry.status] || { label: entry.status, dot: 'bg-slate-500' };
+                    return (
+                      <div key={entry.status} className="flex items-center justify-between p-2 rounded bg-secondary/40 border border-border">
+                        <span className="flex items-center gap-1.5">
+                          <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
+                          {meta.label}
+                        </span>
+                        <span className="font-mono font-bold">{entry.count}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground py-8 text-center">No jobs posted yet.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* 3. Smart Action Card */}
+        <Card className="border-border bg-card flex flex-col justify-between">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Sparkles size={16} className="text-primary" /> Hiring Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <div className="flex items-center justify-between p-2.5 rounded-lg bg-secondary/40 border border-border">
+              <span className="text-muted-foreground">Avg applicants / job</span>
+              <span className="font-mono font-bold text-foreground">{avgApplicants}</span>
             </div>
-            <div className="flex flex-wrap gap-4 text-xs">
-              {statusList.map((entry) => {
-                const meta = STATUS_META[entry.status] || { label: entry.status, dot: 'bg-slate-500' };
-                return (
-                  <div key={entry.status} className="flex items-center gap-1.5">
-                    <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} />
-                    <span className="font-medium text-foreground capitalize">{meta.label}</span>
-                    <span className="text-muted-foreground font-mono">({entry.count})</span>
-                  </div>
-                );
-              })}
+            <div className="flex items-center justify-between p-2.5 rounded-lg bg-secondary/40 border border-border">
+              <span className="text-muted-foreground">Completion ratio</span>
+              <span className="font-mono font-bold text-foreground">
+                {metrics.totalJobsPosted > 0
+                  ? `${Math.round(((metrics.totalJobsCompleted || 0) / metrics.totalJobsPosted) * 100)}%`
+                  : '0%'}
+              </span>
             </div>
+            <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+              <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                <CheckCircle2 size={13} /> Escrow Protected
+              </span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">Active</span>
+            </div>
+            <Link to="/employer/recommended-workers" className="block pt-1">
+              <Button size="sm" variant="outline" className="w-full h-8 text-xs gap-1.5">
+                Invite Matched Talent <ArrowRight size={13} />
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Combined Monthly Hiring Volume Chart */}
+      {monthlyJobs.length > 0 && (
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <TrendingUp size={16} className="text-emerald-600" /> Monthly Hiring Volume
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={250}>
+              <ComposedChart data={monthlyJobs}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar dataKey="count" name="Jobs Posted" fill="#EA580C" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                <Line type="monotone" dataKey="count" stroke="#111827" strokeWidth={2} dot={{ r: 3, fill: '#111827' }} />
+              </ComposedChart>
+            </ResponsiveContainer>
           </CardContent>
         </Card>
       )}
-
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base flex items-center gap-2">
-              <TrendingUp size={16} className="text-emerald-600" /> Monthly Hiring Volume
-            </CardTitle>
-            <CardDescription>Number of jobs posted each month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {data.monthlyJobsPosted?.length > 0 ? (
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={data.monthlyJobsPosted}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="count" name="Jobs Posted" fill="#EA580C" radius={[6, 6, 0, 0]} maxBarSize={44} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-[260px] flex items-center justify-center text-muted-foreground text-sm">No monthly posting data yet.</div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Star size={16} className="text-amber-500" /> Specialist Feedback Trend
-            </CardTitle>
-            <CardDescription>Ratings received after escrow release</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {data.ratingHistory?.length > 0 ? (
-              <ResponsiveContainer width="100%" height={260}>
-                <AreaChart data={data.ratingHistory}>
-                  <defs>
-                    <linearGradient id="empFeedbackGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#D97706" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#D97706" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                  <XAxis dataKey="jobTitle" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                  <YAxis domain={[0, 5]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Area type="monotone" dataKey="rating" stroke="#D97706" fill="url(#empFeedbackGrad)" strokeWidth={2.5} />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-[260px] flex items-center justify-center text-muted-foreground text-sm">No ratings received yet.</div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
     </div>
   );
 }

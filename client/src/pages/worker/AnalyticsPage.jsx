@@ -1,34 +1,44 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  TrendingUp, Star, Briefcase, Target, Clock, CheckCircle2,
-  ShieldCheck, ArrowRight, IndianRupee
+  Star, CheckCircle2, ShieldCheck, ArrowRight,
+  IndianRupee, Target, Clock, Award, TrendingUp, Briefcase
 } from 'lucide-react';
 import { analyticsAPI } from '@/services/api';
 import {
-  ResponsiveContainer, AreaChart, Area, BarChart, Bar,
-  RadialBarChart, RadialBar, PolarAngleAxis,
-  XAxis, YAxis, CartesianGrid, Tooltip
+  ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
+  CartesianGrid, Tooltip
 } from 'recharts';
 
 const tooltipStyle = {
-  background: 'hsl(var(--card))',
-  border: '1px solid hsl(var(--border))',
+  background: '#111827',
+  border: '1px solid #374151',
   borderRadius: '8px',
   fontSize: 12,
-  color: 'hsl(var(--foreground))',
-  boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
+  color: '#F9FAFB',
 };
 
-const BAR_COLORS = ['bg-primary', 'bg-emerald-600', 'bg-amber-500', 'bg-sky-600', 'bg-slate-600'];
+function ScoreMeter({ label, value, colorClass = 'bg-primary', suffix = '%' }) {
+  const safe = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-medium text-foreground">{label}</span>
+        <span className="font-mono font-bold text-foreground">{safe}{suffix}</span>
+      </div>
+      <div className="h-2.5 w-full rounded-full bg-secondary overflow-hidden">
+        <div className={`h-full rounded-full transition-all duration-500 ${colorClass}`} style={{ width: `${safe}%` }} />
+      </div>
+    </div>
+  );
+}
 
 export default function WorkerAnalyticsPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('overview');
 
   useEffect(() => {
     analyticsAPI.getWorkerAnalytics()
@@ -47,10 +57,10 @@ export default function WorkerAnalyticsPage() {
 
   if (!data) {
     return (
-      <Card className="p-12 text-center">
-        <p className="font-semibold text-foreground">No analytics yet</p>
-        <p className="text-sm text-muted-foreground mt-1">Apply to a job or verify a skill to start building your performance profile.</p>
-        <Link to="/worker/jobs" className="inline-block mt-4">
+      <Card className="p-12 text-center space-y-3">
+        <p className="font-bold text-lg">Your performance report is ready to begin</p>
+        <p className="text-sm text-muted-foreground">Complete a verification test or apply to a job to see live insights here.</p>
+        <Link to="/worker/jobs" className="inline-block">
           <Button size="sm">Browse Open Jobs</Button>
         </Link>
       </Card>
@@ -64,291 +74,235 @@ export default function WorkerAnalyticsPage() {
   const verifiedSkills = skillGrowth.filter((s) => s.verified);
   const pendingSkills = skillGrowth.filter((s) => !s.verified);
   const verificationPct = skillGrowth.length > 0 ? Math.round((verifiedSkills.length / skillGrowth.length) * 100) : 0;
-  const totalEarnings = (data.monthlyEarnings || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-  const maxCatCount = Math.max(...categories.map((c) => c.count || 0), 1);
 
-  const healthScore = Math.round(
-    Math.min(
-      100,
-      ((metrics.reliabilityScore || 0) * 0.4) +
-        (verificationPct * 0.35) +
-        (((metrics.overallRating || 0) / 5) * 100 * 0.25)
-    )
+  const monthlyEarnings = data.monthlyEarnings || [];
+  const monthlyJobs = data.monthlyJobs || [];
+  const totalEarnings = monthlyEarnings.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+  // Merge monthly earnings & jobs into one combined chart dataset
+  const monthMap = new Map();
+  monthlyEarnings.forEach((e) => {
+    monthMap.set(e.month, { month: e.month, earnings: Number(e.amount) || 0, jobs: 0 });
+  });
+  monthlyJobs.forEach((j) => {
+    const existing = monthMap.get(j.month) || { month: j.month, earnings: 0, jobs: 0 };
+    existing.jobs = Number(j.count) || 0;
+    monthMap.set(j.month, existing);
+  });
+  const combinedMonthly = Array.from(monthMap.values());
+
+  const ratingScore = Math.round(((metrics.overallRating || 0) / 5) * 100);
+  const strengthScore = Math.round(
+    Math.min(100, (metrics.reliabilityScore || 0) * 0.4 + verificationPct * 0.35 + ratingScore * 0.25)
   );
-  const radialData = [{ name: 'Score', value: healthScore, fill: healthScore >= 70 ? '#059669' : '#EA580C' }];
 
-  const takeaway =
-    verifiedSkills.length === 0
-      ? 'Verify your first skill to boost visibility with employers.'
-      : pendingSkills.length > 0
-      ? `Verify ${pendingSkills.length} remaining skill${pendingSkills.length > 1 ? 's' : ''} to reach 100% profile strength.`
-      : 'All listed skills are verified — you are competing at peak visibility.';
-
-  const kpis = [
-    { label: 'Total Earnings', value: `₹${totalEarnings.toLocaleString('en-IN')}`, sub: 'From released escrow', icon: IndianRupee, tone: 'text-emerald-600 bg-emerald-500/10' },
-    { label: 'Overall Rating', value: `${(metrics.overallRating || 0).toFixed(1)}`, sub: 'Out of 5.0 stars', icon: Star, tone: 'text-amber-500 bg-amber-500/10' },
-    { label: 'Jobs Completed', value: metrics.totalJobsCompleted || 0, sub: `${metrics.onTimeRate || 0}% delivered on time`, icon: CheckCircle2, tone: 'text-primary bg-primary/10' },
-    { label: 'Proposal Win Rate', value: `${appStats.successRate || 0}%`, sub: `${appStats.total || 0} applications sent`, icon: Target, tone: 'text-sky-600 bg-sky-500/10' },
-  ];
+  const totalApplied = appStats.total || 0;
+  const totalAccepted = appStats.accepted || appStats.selected || Math.round((totalApplied * (appStats.successRate || 0)) / 100);
 
   return (
-    <div className="space-y-6">
-      {/* Executive Hero Summary */}
-      <Card className="border-border bg-card overflow-hidden">
-        <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <Badge variant="outline" className="text-[11px] font-medium border-primary/40 text-primary">
-              Specialist Performance Report
-            </Badge>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Your Analytics</h1>
-            <p className="text-sm text-muted-foreground">{takeaway}</p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              {['overview', 'earnings', 'skills'].map((tab) => (
-                <Button
-                  key={tab}
-                  size="sm"
-                  variant={activeTab === tab ? 'default' : 'outline'}
-                  className="capitalize h-8 text-xs px-3.5"
-                  onClick={() => setActiveTab(tab)}
-                >
-                  {tab}
-                </Button>
-              ))}
-            </div>
+    <div className="space-y-5">
+      {/* Bold Dark Executive Hero */}
+      <div className="rounded-xl bg-[#111827] text-white p-6 md:p-7 border border-white/10 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-orange-400">
+              <TrendingUp size={13} /> Specialist Insights
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              ₹{totalEarnings.toLocaleString('en-IN')}
+              <span className="text-sm font-normal text-slate-400 ml-2">total released earnings</span>
+            </h1>
+            <p className="text-sm text-slate-300 max-w-xl">
+              {pendingSkills.length > 0
+                ? `${verifiedSkills.length} of ${skillGrowth.length} skills verified. Verify ${pendingSkills.length} more to climb client rankings.`
+                : 'Your profile strength and verification metrics are up to date.'}
+            </p>
           </div>
 
-          <div className="flex items-center gap-4 p-4 rounded-xl bg-secondary/40 border border-border shrink-0">
-            <div className="w-24 h-24 relative">
-              <ResponsiveContainer width="100%" height="100%">
-                <RadialBarChart
-                  innerRadius="72%"
-                  outerRadius="100%"
-                  data={radialData}
-                  startAngle={90}
-                  endAngle={-270}
-                >
-                  <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-                  <RadialBar dataKey="value" cornerRadius={8} background={{ fill: 'hsl(var(--border))' }} />
-                </RadialBarChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-bold text-foreground">{healthScore}</span>
-                <span className="text-[10px] text-muted-foreground">/100</span>
-              </div>
+          <div className="grid grid-cols-3 gap-3 shrink-0">
+            <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+              <p className="text-2xl font-bold text-orange-400">{strengthScore}%</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Strength</p>
             </div>
-            <div>
-              <p className="text-sm font-bold text-foreground">Profile Strength</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Reliability: {metrics.reliabilityScore || 0}%</p>
-              <p className="text-xs text-muted-foreground">Skills Verified: {verificationPct}%</p>
+            <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+              <p className="text-2xl font-bold text-emerald-400">{metrics.totalJobsCompleted || 0}</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Completed</p>
+            </div>
+            <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+              <p className="text-2xl font-bold text-amber-400 flex items-center justify-center gap-1">
+                <Star size={16} className="fill-amber-400" />
+                {(metrics.overallRating || 0).toFixed(1)}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Rating</p>
             </div>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Clean 4-Card KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi) => (
-          <Card key={kpi.label} className="border-border bg-card">
-            <CardContent className="p-5 flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
-                <p className="text-2xl font-bold text-foreground mt-1">{kpi.value}</p>
-                <p className="text-xs text-muted-foreground mt-1">{kpi.sub}</p>
-              </div>
-              <div className={`p-2.5 rounded-lg shrink-0 ${kpi.tone}`}>
-                <kpi.icon size={18} />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        </div>
       </div>
 
-      {/* Overview / Earnings Views */}
-      {(activeTab === 'overview' || activeTab === 'earnings') && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <TrendingUp size={16} className="text-emerald-600" /> Earnings Growth
-              </CardTitle>
-              <CardDescription>Released escrow payouts over time</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {data.monthlyEarnings?.length > 0 ? (
-                <ResponsiveContainer width="100%" height={260}>
-                  <AreaChart data={data.monthlyEarnings}>
-                    <defs>
-                      <linearGradient id="earnAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`₹${Number(v).toLocaleString('en-IN')}`, 'Earnings']} />
-                    <Area type="monotone" dataKey="amount" stroke="#059669" fill="url(#earnAreaGrad)" strokeWidth={2.5} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-[260px] flex flex-col items-center justify-center text-center text-sm text-muted-foreground gap-2">
-                  <IndianRupee size={28} className="opacity-30" />
-                  <p>Completed payouts will chart here automatically.</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Briefcase size={16} className="text-primary" /> Monthly Contracts
-              </CardTitle>
-              <CardDescription>Projects completed each month</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {data.monthlyJobs?.length > 0 ? (
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={data.monthlyJobs}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="count" name="Completed" fill="#EA580C" radius={[6, 6, 0, 0]} maxBarSize={44} />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-[260px] flex flex-col items-center justify-center text-center text-sm text-muted-foreground gap-2">
-                  <Clock size={28} className="opacity-30" />
-                  <p>No monthly job history yet.</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Overview Secondary Row: Ranked Categories + Rating Curve */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Target size={16} className="text-primary" /> Top Work Domains
-              </CardTitle>
-              <CardDescription>Categories where you complete the most jobs</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {categories.length > 0 ? (
-                categories.map((cat, i) => {
-                  const pct = Math.round(((cat.count || 0) / maxCatCount) * 100);
-                  return (
-                    <div key={cat.category || i} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-foreground">{cat.category}</span>
-                        <span className="font-mono text-muted-foreground">{cat.count} job{cat.count === 1 ? '' : 's'}</span>
-                      </div>
-                      <div className="h-2.5 w-full rounded-full bg-secondary overflow-hidden">
-                        <div className={`h-full rounded-full ${BAR_COLORS[i % BAR_COLORS.length]}`} style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })
-              ) : (
-                <p className="text-sm text-muted-foreground py-12 text-center">Work categories appear after your first completed contract.</p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Star size={16} className="text-amber-500" /> Client Rating History
-              </CardTitle>
-              <CardDescription>Ratings received across recent contracts</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {data.ratingHistory?.length > 0 ? (
-                <ResponsiveContainer width="100%" height={230}>
-                  <AreaChart data={data.ratingHistory}>
-                    <defs>
-                      <linearGradient id="ratingAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#D97706" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="#D97706" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                    <XAxis dataKey="jobTitle" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 5]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Area type="monotone" dataKey="rating" stroke="#D97706" fill="url(#ratingAreaGrad)" strokeWidth={2.5} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <p className="text-sm text-muted-foreground py-12 text-center">No revealed client ratings yet.</p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Skills Breakdown */}
-      {(activeTab === 'overview' || activeTab === 'skills') && (
-        <Card>
+      {/* Bento Grid: Scoreboard + Application Funnel + Work Mix */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* 1. Performance Scoreboard */}
+        <Card className="border-border bg-card">
           <CardHeader className="pb-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <ShieldCheck size={17} className="text-emerald-600" /> Skill Verification Breakdown
-                </CardTitle>
-                <CardDescription>
-                  {verifiedSkills.length} verified · {pendingSkills.length} waiting for verification
-                </CardDescription>
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Award size={16} className="text-primary" /> Performance Scoreboard
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <ScoreMeter label="Reliability Score" value={metrics.reliabilityScore || 0} colorClass="bg-primary" />
+            <ScoreMeter label="On-Time Delivery" value={metrics.onTimeRate || 0} colorClass="bg-emerald-600" />
+            <ScoreMeter label="Skill Verification" value={verificationPct} colorClass="bg-sky-600" />
+            <ScoreMeter label="Client Rating Score" value={ratingScore} colorClass="bg-amber-500" />
+          </CardContent>
+        </Card>
+
+        {/* 2. Proposal Conversion Card */}
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Target size={16} className="text-emerald-600" /> Proposal Conversion
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-lg bg-secondary/40 border border-border">
+                <p className="text-xs text-muted-foreground">Applied</p>
+                <p className="text-2xl font-bold mt-1">{totalApplied}</p>
               </div>
+              <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                <p className="text-xs text-emerald-700 dark:text-emerald-400">Hired</p>
+                <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">{totalAccepted}</p>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground">Win Rate</span>
+                <span className="font-bold font-mono">{appStats.successRate || 0}%</span>
+              </div>
+              <div className="h-3 w-full rounded-full bg-secondary overflow-hidden">
+                <div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.min(100, appStats.successRate || 0)}%` }} />
+              </div>
+            </div>
+            <Link to="/worker/jobs" className="block pt-1">
+              <Button size="sm" variant="outline" className="w-full h-8 text-xs gap-1.5">
+                Find More Matched Jobs <ArrowRight size={13} />
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+
+        {/* 3. Work Domains & Recent Ratings */}
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Briefcase size={16} className="text-amber-500" /> Categories & Reviews
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {categories.length > 0 ? (
+              <div className="space-y-2.5">
+                {categories.slice(0, 4).map((cat, idx) => (
+                  <div key={cat.category || idx} className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-secondary/40 border border-border">
+                    <span className="font-medium truncate">{cat.category}</span>
+                    <Badge variant="secondary" className="font-mono text-[11px]">{cat.count} jobs</Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-4 rounded-lg bg-secondary/30 border border-dashed border-border text-xs text-muted-foreground space-y-2">
+                <p className="font-semibold text-foreground">No completed domains yet</p>
+                <p>Once you finish your first project, your top work categories and client feedback will rank right here.</p>
+              </div>
+            )}
+
+            {data.ratingHistory?.length > 0 && (
+              <div className="pt-2 border-t border-border space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Latest Rating</p>
+                {data.ratingHistory.slice(-2).reverse().map((r, i) => (
+                  <div key={i} className="flex items-center justify-between text-xs">
+                    <span className="truncate max-w-[170px]">{r.jobTitle}</span>
+                    <span className="font-bold text-amber-500 flex items-center gap-1 shrink-0">
+                      <Star size={11} className="fill-amber-500" /> {r.rating}/5
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Combined Revenue + Activity Chart (Only when real data exists) */}
+      {combinedMonthly.length > 0 ? (
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <IndianRupee size={16} className="text-emerald-600" /> Earnings vs Completed Jobs
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={260}>
+              <ComposedChart data={combinedMonthly}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="right" orientation="right" allowDecimals={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar yAxisId="left" dataKey="earnings" name="Earnings (₹)" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                <Line yAxisId="right" type="monotone" dataKey="jobs" name="Jobs Done" stroke="#EA580C" strokeWidth={2.5} dot={{ r: 4, fill: '#EA580C' }} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="border-dashed bg-secondary/20">
+          <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
+                <Clock size={18} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Monthly earnings timeline starts with your first payout</p>
+                <p className="text-xs text-muted-foreground">Deliver a project and approve escrow to unlock live revenue vs job volume charts.</p>
+              </div>
+            </div>
+            <Link to="/worker/active-jobs">
+              <Button size="sm" variant="outline" className="shrink-0">View Active Jobs</Button>
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Skill Verification Status */}
+      {skillGrowth.length > 0 && (
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-sm font-bold flex items-center gap-2">
+                <ShieldCheck size={16} className="text-emerald-600" /> Skill Readiness ({verifiedSkills.length}/{skillGrowth.length})
+              </CardTitle>
               <Link to="/worker/assessments">
-                <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5">
-                  Verify Skills <ArrowRight size={13} />
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                  Verify Skills <ArrowRight size={12} />
                 </Button>
               </Link>
             </div>
-            <div className="h-2.5 w-full rounded-full bg-secondary overflow-hidden mt-3">
-              <div className="h-full bg-emerald-600 rounded-full transition-all duration-500" style={{ width: `${verificationPct}%` }} />
-            </div>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-lg bg-emerald-500/5 border border-emerald-500/20 space-y-2.5">
-              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
-                Verified ({verifiedSkills.length})
-              </p>
-              {verifiedSkills.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {verifiedSkills.map((s, i) => (
-                    <Badge key={i} variant="success" className="text-xs capitalize">
-                      {s.name} · {s.level}
-                    </Badge>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">No verified skills yet.</p>
-              )}
-            </div>
-
-            <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20 space-y-2.5">
-              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
-                Needs Verification ({pendingSkills.length})
-              </p>
-              {pendingSkills.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {pendingSkills.map((s, i) => (
-                    <Badge key={i} variant="outline" className="text-xs capitalize border-amber-400/50">
-                      {s.name} · {s.level}
-                    </Badge>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">Great work — every listed skill is verified.</p>
-              )}
-            </div>
+          <CardContent className="flex flex-wrap gap-2">
+            {skillGrowth.map((s, i) => (
+              <div
+                key={i}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border ${
+                  s.verified
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400'
+                }`}
+              >
+                <CheckCircle2 size={12} className={s.verified ? 'opacity-100' : 'opacity-30'} />
+                <span>{s.name}</span>
+                <span className="opacity-70 capitalize">({s.level})</span>
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}

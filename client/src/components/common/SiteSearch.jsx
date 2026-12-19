@@ -9,61 +9,68 @@ import { Search, ArrowRight } from 'lucide-react';
 import { trackEvent } from '@/lib/utm';
 
 const PUBLIC_ITEMS = [
-  { label: 'Home & Overview', path: '/', category: 'Page', keywords: 'home landing overview' },
-  { label: 'Sign In', path: '/login', category: 'Auth', keywords: 'login sign in account' },
-  { label: 'Open Account (Register)', path: '/register', category: 'Auth', keywords: 'register sign up create account' },
-  { label: 'Reset Password', path: '/forgot-password', category: 'Auth', keywords: 'forgot password reset' },
+  { label: 'Home', path: '/', category: 'Explore', keywords: 'home landing overview' },
+  { label: 'Browse Jobs', path: '/jobs', category: 'Explore', keywords: 'open jobs contracts browse' },
+  { label: 'Browse Talent', path: '/talent', category: 'Explore', keywords: 'talent specialists directory' },
+  { label: 'Sign In', path: '/login', category: 'Account', keywords: 'login sign in account' },
+  { label: 'Create Account', path: '/register', category: 'Account', keywords: 'register sign up create account' },
+  { label: 'Reset Password', path: '/forgot-password', category: 'Account', keywords: 'forgot password reset' },
   { label: 'Privacy Policy', path: '/privacy-policy', category: 'Legal', keywords: 'privacy policy cookies data' },
   { label: 'Terms and Conditions', path: '/terms', category: 'Legal', keywords: 'terms conditions escrow rules' },
 ];
 
 const ROLE_ITEMS = {
   worker: [
-    { label: 'Worker Dashboard', path: '/worker/dashboard', category: 'Workspace', keywords: 'dashboard home overview' },
+    { label: 'Dashboard', path: '/worker/dashboard', category: 'Workspace', keywords: 'dashboard home overview' },
     { label: 'Find Jobs', path: '/worker/jobs', category: 'Jobs', keywords: 'jobs browse search flash' },
-    { label: 'Active Jobs & Submissions', path: '/worker/active-jobs', category: 'Jobs', keywords: 'active deliverables submit' },
-    { label: 'Completed Jobs & Reviews', path: '/worker/completed-jobs', category: 'Jobs', keywords: 'completed history feedback' },
+    { label: 'Active Jobs', path: '/worker/active-jobs', category: 'Jobs', keywords: 'active deliverables submit' },
+    { label: 'Completed Jobs', path: '/worker/completed-jobs', category: 'Jobs', keywords: 'completed history feedback' },
     { label: 'My Applications', path: '/worker/applications', category: 'Jobs', keywords: 'applications status' },
-    { label: 'Skills & Proficiency', path: '/worker/skills', category: 'Verification', keywords: 'skills proficiency levels' },
-    { label: 'Skill Assessments (Level 2)', path: '/worker/assessments', category: 'Verification', keywords: 'assessments quiz test proctored' },
-    { label: 'Code Sandbox (Level 3)', path: '/worker/code-challenges', category: 'Verification', keywords: 'code sandbox challenges vm' },
-    { label: 'Escrow & Wallet', path: '/worker/wallet', category: 'Finance', keywords: 'wallet escrow payout balance' },
+    { label: 'Skills', path: '/worker/skills', category: 'Skills', keywords: 'skills proficiency levels' },
+    { label: 'Skill Assessments', path: '/worker/assessments', category: 'Skills', keywords: 'assessments quiz test proctored' },
+    { label: 'Code Sandbox', path: '/worker/code-challenges', category: 'Skills', keywords: 'code sandbox challenges vm' },
+    { label: 'Wallet & Escrow', path: '/worker/wallet', category: 'Finance', keywords: 'wallet escrow payout balance' },
     { label: 'Skill Gap Analysis', path: '/worker/skill-gap', category: 'Insights', keywords: 'skill gap market demand' },
-    { label: 'Worker Analytics', path: '/worker/analytics', category: 'Insights', keywords: 'analytics charts metrics' },
+    { label: 'Analytics', path: '/worker/analytics', category: 'Insights', keywords: 'analytics charts metrics' },
     { label: 'Proof of Work', path: '/worker/proof-of-work', category: 'Profile', keywords: 'proof of work portfolio' },
-    { label: 'Portfolio Projects', path: '/worker/portfolio', category: 'Profile', keywords: 'portfolio projects' },
-    { label: 'My Profile & GitHub Sync', path: '/worker/profile', category: 'Profile', keywords: 'profile github pdf' },
-    { label: 'Saved Bookmarks', path: '/worker/bookmarks', category: 'Jobs', keywords: 'bookmarks saved' },
-    { label: 'Messages', path: '/worker/chat', category: 'Communication', keywords: 'chat messages' },
-    { label: 'Notifications', path: '/worker/notifications', category: 'Communication', keywords: 'notifications alerts' },
+    { label: 'Portfolio', path: '/worker/portfolio', category: 'Profile', keywords: 'portfolio projects' },
+    { label: 'My Profile', path: '/worker/profile', category: 'Profile', keywords: 'profile github pdf avatar' },
+    { label: 'Saved Jobs', path: '/worker/bookmarks', category: 'Jobs', keywords: 'bookmarks saved' },
+    { label: 'Interviews', path: '/interviews', category: 'Schedule', keywords: 'interviews calls calendar' },
+    { label: 'Messages', path: '/worker/chat', category: 'Messages', keywords: 'chat messages' },
+    { label: 'Notifications', path: '/worker/notifications', category: 'Alerts', keywords: 'notifications alerts' },
     { label: 'Leaderboard', path: '/worker/leaderboard', category: 'Community', keywords: 'leaderboard rankings' },
     { label: 'Disputes', path: '/worker/disputes', category: 'Support', keywords: 'disputes resolution' },
+    { label: 'Account Settings', path: '/settings', category: 'Account', keywords: 'settings password account' },
   ],
   employer: [
-    { label: 'Client Dashboard', path: '/employer/dashboard', category: 'Workspace', keywords: 'dashboard home overview' },
-    { label: 'Post a Job / Flash Task', path: '/employer/post-job', category: 'Hiring', keywords: 'post job flash task scope' },
-    { label: 'My Posted Jobs', path: '/employer/my-jobs', category: 'Hiring', keywords: 'my jobs manage cancel' },
-    { label: 'Applications & Deliverables', path: '/employer/applications', category: 'Hiring', keywords: 'applications applicants review' },
+    { label: 'Dashboard', path: '/employer/dashboard', category: 'Workspace', keywords: 'dashboard home overview' },
+    { label: 'Post a Job', path: '/employer/post-job', category: 'Hiring', keywords: 'post job flash task scope' },
+    { label: 'My Jobs', path: '/employer/my-jobs', category: 'Hiring', keywords: 'my jobs manage cancel' },
+    { label: 'Applications', path: '/employer/applications', category: 'Hiring', keywords: 'applications applicants review' },
     { label: 'Active Projects', path: '/employer/active-projects', category: 'Hiring', keywords: 'active projects submissions approve' },
     { label: 'Find Workers', path: '/employer/recommended-workers', category: 'Talent', keywords: 'find workers search talent' },
-    { label: 'Company Profile', path: '/employer/profile', category: 'Profile', keywords: 'company profile' },
-    { label: 'Escrow & Wallet', path: '/employer/wallet', category: 'Finance', keywords: 'wallet escrow release balance' },
+    { label: 'Company Profile', path: '/employer/profile', category: 'Profile', keywords: 'company profile logo' },
+    { label: 'Wallet & Escrow', path: '/employer/wallet', category: 'Finance', keywords: 'wallet escrow release balance' },
     { label: 'Hiring Analytics', path: '/employer/analytics', category: 'Insights', keywords: 'analytics funnel charts' },
-    { label: 'Messages', path: '/employer/chat', category: 'Communication', keywords: 'chat messages' },
-    { label: 'Notifications', path: '/employer/notifications', category: 'Communication', keywords: 'notifications alerts' },
+    { label: 'Interviews', path: '/interviews', category: 'Schedule', keywords: 'interviews calls calendar' },
+    { label: 'Messages', path: '/employer/chat', category: 'Messages', keywords: 'chat messages' },
+    { label: 'Notifications', path: '/employer/notifications', category: 'Alerts', keywords: 'notifications alerts' },
     { label: 'Leaderboard', path: '/employer/leaderboard', category: 'Community', keywords: 'leaderboard top specialists' },
     { label: 'Disputes', path: '/employer/disputes', category: 'Support', keywords: 'disputes resolution' },
+    { label: 'Account Settings', path: '/settings', category: 'Account', keywords: 'settings password account' },
   ],
   admin: [
-    { label: 'Admin Dashboard', path: '/admin/dashboard', category: 'Admin', keywords: 'admin stats overview' },
-    { label: 'User Management', path: '/admin/users', category: 'Admin', keywords: 'users suspend activate' },
-    { label: 'Platform Jobs', path: '/admin/jobs', category: 'Admin', keywords: 'jobs moderate cancel' },
-    { label: 'Skill Taxonomy', path: '/admin/skills', category: 'Admin', keywords: 'skills taxonomy' },
-    { label: 'Manage Assessments', path: '/admin/assessments', category: 'Admin', keywords: 'assessments create quiz' },
-    { label: 'Abuse Reports', path: '/admin/reports', category: 'Admin', keywords: 'reports moderation' },
-    { label: 'Dispute Resolution', path: '/admin/disputes', category: 'Admin', keywords: 'disputes escrow resolve' },
-    { label: 'Notifications', path: '/admin/notifications', category: 'Admin', keywords: 'notifications' },
+    { label: 'Dashboard', path: '/admin/dashboard', category: 'Admin', keywords: 'admin stats overview' },
+    { label: 'Users', path: '/admin/users', category: 'Admin', keywords: 'users suspend activate' },
+    { label: 'Jobs', path: '/admin/jobs', category: 'Admin', keywords: 'jobs moderate cancel' },
+    { label: 'Skills', path: '/admin/skills', category: 'Admin', keywords: 'skills taxonomy' },
+    { label: 'Assessments', path: '/admin/assessments', category: 'Admin', keywords: 'assessments create quiz' },
+    { label: 'Reports', path: '/admin/reports', category: 'Admin', keywords: 'reports moderation' },
+    { label: 'Disputes', path: '/admin/disputes', category: 'Admin', keywords: 'disputes escrow resolve' },
+    { label: 'Audit Log', path: '/admin/audit-logs', category: 'Admin', keywords: 'audit log system status' },
     { label: 'Leaderboard', path: '/admin/leaderboard', category: 'Community', keywords: 'leaderboard' },
+    { label: 'Account Settings', path: '/settings', category: 'Account', keywords: 'settings password account' },
   ],
 };
 
@@ -130,9 +137,6 @@ export default function SiteSearch({ className = '' }) {
       >
         <Search size={14} className="text-primary" />
         <span className="hidden sm:inline">Search</span>
-        <kbd className="hidden md:inline-block rounded-sm border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
-          Ctrl K
-        </kbd>
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -164,7 +168,6 @@ export default function SiteSearch({ className = '' }) {
               >
                 <div>
                   <p className="text-sm font-semibold text-foreground">{item.label}</p>
-                  <p className="font-mono text-xs text-muted-foreground">{item.path}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary">{item.category}</Badge>

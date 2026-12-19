@@ -147,27 +147,29 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          <div className="mt-5 p-3.5 rounded-sm bg-secondary/60 border border-border space-y-2.5">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-              Demo Accounts
-            </p>
-            {[
-              { role: 'Worker', email: 'priya@example.com', pass: 'password123' },
-              { role: 'Employer', email: 'abc@example.com', pass: 'password123' },
-              { role: 'Admin', email: 'admin@hiringplatform.com', pass: 'admin123' },
-            ].map((acc) => (
-              <div key={acc.role} className="flex items-center justify-between gap-2 font-mono text-xs">
-                <button
-                  type="button"
-                  onClick={() => { setEmail(acc.email); setPassword(acc.pass); setFormError(''); }}
-                  className="text-left text-muted-foreground hover:text-primary transition-colors"
-                >
-                  <span className="text-foreground font-semibold">{acc.role}:</span> {acc.email}
-                </button>
-                <CopyButton text={acc.email} label="Copy" />
-              </div>
-            ))}
-          </div>
+          {import.meta.env.DEV && (
+            <div className="mt-5 p-3.5 rounded-sm bg-secondary/60 border border-border space-y-2.5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                Demo Accounts
+              </p>
+              {[
+                { role: 'Worker', email: 'priya@example.com', pass: 'password123' },
+                { role: 'Employer', email: 'abc@example.com', pass: 'password123' },
+                { role: 'Admin', email: 'admin@hiringplatform.com', pass: 'admin123' },
+              ].map((acc) => (
+                <div key={acc.role} className="flex items-center justify-between gap-2 font-mono text-xs">
+                  <button
+                    type="button"
+                    onClick={() => { setEmail(acc.email); setPassword(acc.pass); setFormError(''); }}
+                    className="text-left text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    <span className="text-foreground font-semibold">{acc.role}:</span> {acc.email}
+                  </button>
+                  <CopyButton text={acc.email} label="Copy" />
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </main>

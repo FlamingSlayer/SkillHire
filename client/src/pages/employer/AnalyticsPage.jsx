@@ -1,29 +1,31 @@
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { BarChart3, Briefcase, DollarSign, Users, TrendingUp, Star } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { BarChart3, Briefcase, Users, TrendingUp, Star, CheckCircle2 } from 'lucide-react';
 import { analyticsAPI } from '@/services/api';
-import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import {
+  BarChart, Bar, PieChart, Pie, Cell, Legend,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area
+} from 'recharts';
 
-const COLORS = ['#C8501A', '#246A52', '#D97706', '#0284C7', '#1E293B'];
-const STATUS_COLORS = { open: '#C8501A', 'in-progress': '#D97706', completed: '#246A52', cancelled: '#991B1B' };
+const COLORS = ['#EA580C', '#059669', '#D97706', '#0284C7', '#475569'];
+const STATUS_COLORS = { open: '#EA580C', 'in-progress': '#D97706', completed: '#059669', cancelled: '#DC2626' };
+const tooltipStyle = {
+  background: 'hsl(var(--card))',
+  border: '1px solid hsl(var(--border))',
+  borderRadius: '6px',
+  fontSize: 12,
+  color: 'hsl(var(--foreground))',
+};
 
 export default function EmployerAnalyticsPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetch = async () => {
-      try {
-        const res = await analyticsAPI.getEmployerAnalytics();
-        setData(res.data.data);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetch();
+    analyticsAPI.getEmployerAnalytics()
+      .then((res) => setData(res.data.data))
+      .catch((error) => console.error(error))
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
@@ -38,91 +40,111 @@ export default function EmployerAnalyticsPage() {
 
   const metrics = data.profileMetrics || {};
   const funnel = data.hiringFunnel || {};
+  const applied = funnel.applicationsReceived || 0;
+  const shortlisted = funnel.shortlisted || 0;
+  const hired = funnel.selected || 0;
+  const maxFunnel = Math.max(applied, shortlisted, hired, 1);
 
-  const statCards = [
-    { label: 'Jobs Posted', value: metrics.totalJobsPosted || 0, icon: Briefcase, color: 'text-blue-400', bg: 'bg-blue-400/10' },
-    { label: 'Jobs Completed', value: metrics.totalJobsCompleted || 0, icon: TrendingUp, color: 'text-emerald-400', bg: 'bg-emerald-400/10' },
-    { label: 'Your Rating', value: metrics.overallRating?.toFixed(1) || '0.0', suffix: '/5', icon: Star, color: 'text-amber-400', bg: 'bg-amber-400/10' },
-    { label: 'Conversion Rate', value: `${funnel.conversionRate || 0}%`, icon: Users, color: 'text-primary', bg: 'bg-secondary' },
+  const funnelSteps = [
+    { label: 'Applications Received', count: applied, pct: applied > 0 ? 100 : 0, color: 'bg-orange-500' },
+    { label: 'Shortlisted Candidates', count: shortlisted, pct: Math.round((shortlisted / maxFunnel) * 100), color: 'bg-amber-500' },
+    { label: 'Hired Specialists', count: hired, pct: Math.round((hired / maxFunnel) * 100), color: 'bg-emerald-600' },
   ];
 
-  const funnelData = [
-    { stage: 'Applications', count: funnel.applicationsReceived || 0 },
-    { stage: 'Shortlisted', count: funnel.shortlisted || 0 },
-    { stage: 'Hired', count: funnel.selected || 0 },
+  const statCards = [
+    { label: 'Jobs Posted', value: metrics.totalJobsPosted || 0, icon: Briefcase, color: 'text-sky-600', bg: 'bg-sky-500/10' },
+    { label: 'Jobs Completed', value: metrics.totalJobsCompleted || 0, icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-500/10' },
+    { label: 'Your Rating', value: metrics.overallRating?.toFixed(1) || '0.0', suffix: '/5', icon: Star, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+    { label: 'Hire Conversion', value: `${funnel.conversionRate || 0}%`, icon: Users, color: 'text-primary', bg: 'bg-primary/10' },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <BarChart3 size={24} className="text-primary" />
-        <h1 className="text-2xl font-bold">Employer Analytics</h1>
+      <div>
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <BarChart3 size={22} className="text-primary" /> Hiring Analytics
+        </h1>
+        <p className="text-sm text-muted-foreground">Track your hiring pipeline, job outcomes, and company ratings.</p>
       </div>
 
-      {/* Stat Cards */}
+      {/* KPI Strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {statCards.map((stat) => (
-          <Card key={stat.label} className="hover:border-primary/20 transition-colors">
+          <Card key={stat.label} className="border-border bg-card">
             <CardContent className="p-4 text-center">
-              <div className={`inline-flex p-2 rounded-lg ${stat.bg} mb-2`}>
-                <stat.icon size={18} className={stat.color} />
+              <div className={`inline-flex p-2 rounded-md ${stat.bg} mb-2`}>
+                <stat.icon size={17} className={stat.color} />
               </div>
-              <p className="text-2xl font-bold">
-                {stat.value}{stat.suffix && <span className="text-sm text-muted-foreground">{stat.suffix}</span>}
+              <p className="text-2xl font-bold text-foreground">
+                {stat.value}{stat.suffix && <span className="text-xs text-muted-foreground ml-0.5">{stat.suffix}</span>}
               </p>
-              <p className="text-xs text-muted-foreground mt-1">{stat.label}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{stat.label}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Hiring Funnel */}
+        {/* Visual Conversion Funnel */}
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
-              <Users size={16} className="text-primary" /> Hiring Funnel
+              <Users size={16} className="text-primary" /> Conversion Pipeline
             </CardTitle>
+            <CardDescription>How applicants progress from submission to hire</CardDescription>
           </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={funnelData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(217,33%,17%)" />
-                <XAxis type="number" tick={{ fontSize: 11 }} stroke="hsl(215,20%,55%)" />
-                <YAxis type="category" dataKey="stage" tick={{ fontSize: 12 }} width={100} stroke="hsl(215,20%,55%)" />
-                <Tooltip contentStyle={{ background: 'hsl(222,47%,10%)', border: '1px solid hsl(217,33%,17%)', borderRadius: '8px', fontSize: 12 }} />
-                <Bar dataKey="count" radius={[0, 4, 4, 0]}>
-                  {funnelData.map((_, i) => (
-                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <CardContent className="space-y-5 pt-4">
+            {funnelSteps.map((step) => (
+              <div key={step.label} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-foreground">{step.label}</span>
+                  <span className="font-mono font-semibold text-foreground">
+                    {step.count} <span className="text-muted-foreground">({step.pct}%)</span>
+                  </span>
+                </div>
+                <div className="h-3.5 w-full rounded-full bg-secondary overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${step.color}`}
+                    style={{ width: `${step.count > 0 ? Math.max(step.pct, 6) : 0}%` }}
+                  />
+                </div>
+              </div>
+            ))}
           </CardContent>
         </Card>
 
-        {/* Job Status Breakdown */}
+        {/* Job Status Donut */}
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
-              <Briefcase size={16} className="text-blue-400" /> Job Status Distribution
+              <Briefcase size={16} className="text-sky-600" /> Job Status Distribution
             </CardTitle>
+            <CardDescription>Current breakdown of all posted contracts</CardDescription>
           </CardHeader>
           <CardContent>
             {data.statusBreakdown?.length > 0 ? (
-              <ResponsiveContainer width="100%" height={250}>
+              <ResponsiveContainer width="100%" height={260}>
                 <PieChart>
-                  <Pie data={data.statusBreakdown} dataKey="count" nameKey="status" cx="50%" cy="50%" outerRadius={90} innerRadius={50}
-                    label={({ status, count }) => `${status} (${count})`}>
+                  <Pie
+                    data={data.statusBreakdown}
+                    dataKey="count"
+                    nameKey="status"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={92}
+                    innerRadius={56}
+                    paddingAngle={3}
+                  >
                     {data.statusBreakdown.map((entry, i) => (
                       <Cell key={i} fill={STATUS_COLORS[entry.status] || COLORS[i % COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ background: 'hsl(222,47%,10%)', border: '1px solid hsl(217,33%,17%)', borderRadius: '8px', fontSize: 12 }} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-[250px] flex items-center justify-center text-muted-foreground text-sm">No data yet</div>
+              <div className="h-[260px] flex items-center justify-center text-muted-foreground text-sm">Post a job to see status distribution.</div>
             )}
           </CardContent>
         </Card>
@@ -131,22 +153,23 @@ export default function EmployerAnalyticsPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
-              <TrendingUp size={16} className="text-green-400" /> Jobs Posted Over Time
+              <TrendingUp size={16} className="text-emerald-600" /> Jobs Posted Over Time
             </CardTitle>
+            <CardDescription>Monthly hiring volume</CardDescription>
           </CardHeader>
           <CardContent>
             {data.monthlyJobsPosted?.length > 0 ? (
-              <ResponsiveContainer width="100%" height={250}>
+              <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={data.monthlyJobsPosted}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(217,33%,17%)" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(215,20%,55%)" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(215,20%,55%)" />
-                  <Tooltip contentStyle={{ background: 'hsl(222,47%,10%)', border: '1px solid hsl(217,33%,17%)', borderRadius: '8px', fontSize: 12 }} />
-                  <Bar dataKey="count" fill="#C8501A" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="count" name="Jobs Posted" fill="#EA580C" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-[250px] flex items-center justify-center text-muted-foreground text-sm">No data yet</div>
+              <div className="h-[260px] flex items-center justify-center text-muted-foreground text-sm">No monthly posting history yet.</div>
             )}
           </CardContent>
         </Card>
@@ -155,22 +178,29 @@ export default function EmployerAnalyticsPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
-              <Star size={16} className="text-amber-400" /> Ratings Received
+              <Star size={16} className="text-amber-500" /> Ratings Received
             </CardTitle>
+            <CardDescription>Feedback from workers after project completion</CardDescription>
           </CardHeader>
           <CardContent>
             {data.ratingHistory?.length > 0 ? (
-              <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={data.ratingHistory}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(217,33%,17%)" />
-                  <XAxis dataKey="jobTitle" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" height={60} stroke="hsl(215,20%,55%)" />
-                  <YAxis domain={[0, 5]} tick={{ fontSize: 11 }} stroke="hsl(215,20%,55%)" />
-                  <Tooltip contentStyle={{ background: 'hsl(222,47%,10%)', border: '1px solid hsl(217,33%,17%)', borderRadius: '8px', fontSize: 12 }} />
-                  <Line type="monotone" dataKey="rating" stroke="#f59e0b" strokeWidth={2} dot={{ fill: '#f59e0b' }} />
-                </LineChart>
+              <ResponsiveContainer width="100%" height={260}>
+                <AreaChart data={data.ratingHistory}>
+                  <defs>
+                    <linearGradient id="empRatingGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#D97706" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#D97706" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="jobTitle" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} angle={-15} textAnchor="end" height={55} />
+                  <YAxis domain={[0, 5]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Area type="monotone" dataKey="rating" stroke="#D97706" fill="url(#empRatingGrad)" strokeWidth={2.5} />
+                </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-[250px] flex items-center justify-center text-muted-foreground text-sm">No ratings yet</div>
+              <div className="h-[260px] flex items-center justify-center text-muted-foreground text-sm">No ratings received yet.</div>
             )}
           </CardContent>
         </Card>

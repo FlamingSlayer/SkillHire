@@ -26,6 +26,10 @@ export default function OAuthButtons({ role = 'worker' }) {
     window.location.href = `/api/auth/oauth/${provider}?role=${encodeURIComponent(role)}`;
   };
 
+  const hasGoogle = Boolean(providers.google);
+  const hasGithub = Boolean(providers.github);
+  if (!hasGoogle && !hasGithub) return null;
+
   return (
     <div className="space-y-3 pt-4">
       <div className="relative flex items-center justify-center text-xs uppercase text-muted-foreground">
@@ -34,28 +38,30 @@ export default function OAuthButtons({ role = 'worker' }) {
         <span className="w-full border-t border-border" />
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => handleOAuth('google')}
-          className="gap-2 text-xs"
-          title={providers.google ? 'Sign in with Google' : 'Configure GOOGLE_CLIENT_ID to enable'}
-        >
-          <span aria-hidden="true" className="font-bold text-sm">G</span>
-          <span>Google</span>
-        </Button>
+      <div className={`grid gap-2.5 ${hasGoogle && hasGithub ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {hasGoogle && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleOAuth('google')}
+            className="gap-2 text-xs"
+          >
+            <span aria-hidden="true" className="font-bold text-sm">G</span>
+            <span>Google</span>
+          </Button>
+        )}
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => handleOAuth('github')}
-          className="gap-2 text-xs"
-          title={providers.github ? 'Sign in with GitHub' : 'Configure GITHUB_CLIENT_ID to enable'}
-        >
-          <Github size={14} />
-          <span>GitHub</span>
-        </Button>
+        {hasGithub && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleOAuth('github')}
+            className="gap-2 text-xs"
+          >
+            <Github size={14} />
+            <span>GitHub</span>
+          </Button>
+        )}
       </div>
     </div>
   );

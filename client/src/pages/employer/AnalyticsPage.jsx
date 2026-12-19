@@ -6,6 +6,7 @@ import {
   Briefcase, Users, TrendingUp, Star, Plus, ArrowRight, CheckCircle2, Sparkles, Download, Printer
 } from 'lucide-react';
 import { analyticsAPI } from '@/services/api';
+import ActivitySummaryCard from '@/components/analytics/ActivitySummaryCard';
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip
@@ -329,6 +330,12 @@ export default function EmployerAnalyticsPage() {
       </div>
 
       {/* Combined Monthly Hiring Volume Chart */}
+      <ActivitySummaryCard
+        mode="employer"
+        rows={monthlyJobs}
+        activeCount={(metrics.totalJobsPosted || 0) + (metrics.totalJobsCompleted || 0) + hired}
+      />
+
       {monthlyJobs.length > 0 && (
         <Card className="border-border bg-card">
           <CardHeader className="pb-2">

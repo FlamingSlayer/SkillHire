@@ -8,6 +8,7 @@ import {
   IndianRupee, Target, Clock, Award, TrendingUp, Briefcase, Download, Printer
 } from 'lucide-react';
 import { analyticsAPI, leaderboardAPI } from '@/services/api';
+import ActivitySummaryCard from '@/components/analytics/ActivitySummaryCard';
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip
@@ -422,6 +423,12 @@ export default function WorkerAnalyticsPage() {
           </CardContent>
         </Card>
       )}
+
+      <ActivitySummaryCard
+        mode="worker"
+        rows={combinedMonthly}
+        activeCount={(metrics.totalJobsCompleted || 0) + verifiedSkills.length + (appStats.total || 0)}
+      />
 
       {/* Skill Verification Status */}
       {skillGrowth.length > 0 && (

@@ -23,6 +23,7 @@ const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('@/pages/TermsPage'));
 const PublicWorkerProfilePage = lazy(() => import('@/pages/PublicWorkerProfilePage'));
 const PublicEmployerProfilePage = lazy(() => import('@/pages/PublicEmployerProfilePage'));
+const VerifyCertificatePage = lazy(() => import('@/pages/VerifyCertificatePage'));
 const PublicBrowseJobsPage = lazy(() => import('@/pages/PublicBrowseJobsPage'));
 const PublicTalentPage = lazy(() => import('@/pages/PublicTalentPage'));
 const OAuthCallbackPage = lazy(() => import('@/pages/auth/OAuthCallbackPage'));
@@ -132,6 +133,7 @@ export default function App() {
       <Route path="/auth/callback" element={<OAuthCallbackPage />} />
       <Route path="/workers/:id" element={<PublicWorkerProfilePage />} />
       <Route path="/employers/:id" element={<PublicEmployerProfilePage />} />
+      <Route path="/verify/:certificateId" element={<VerifyCertificatePage />} />
       <Route path="/jobs" element={<PublicBrowseJobsPage />} />
       <Route path="/talent" element={<PublicTalentPage />} />
 

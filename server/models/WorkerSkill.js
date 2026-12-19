@@ -30,6 +30,26 @@ const workerSkillSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    cycleNumber: {
+      type: Number,
+      default: 1,
+    },
+    cycleStartAt: {
+      type: Date,
+      default: Date.now,
+    },
+    cycleDueAt: {
+      type: Date,
+      default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    },
+    nextCycleAt: {
+      type: Date,
+      default: null,
+    },
+    lastVerifiedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

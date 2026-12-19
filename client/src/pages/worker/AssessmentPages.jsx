@@ -10,6 +10,8 @@ import toast from 'react-hot-toast';
 
 export function AssessmentListPage() {
   const [assessments, setAssessments] = useState([]);
+  const [schedule, setSchedule] = useState([]);
+  const [cycleMeta, setCycleMeta] = useState({ cycleDays: 14, windowDays: 7 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -18,8 +20,18 @@ export function AssessmentListPage() {
 
   const fetchAssessments = async () => {
     try {
-      const res = await assessmentAPI.getAll();
-      setAssessments(res.data.data.assessments || []);
+      const [allRes, schedRes] = await Promise.all([
+        assessmentAPI.getAll(),
+        assessmentAPI.getMySchedule().catch(() => null),
+      ]);
+      setAssessments(allRes.data.data.assessments || []);
+      if (schedRes?.data?.data) {
+        setSchedule(schedRes.data.data.schedule || []);
+        setCycleMeta({
+          cycleDays: schedRes.data.data.cycleDays || 14,
+          windowDays: schedRes.data.data.windowDays || 7,
+        });
+      }
     } catch (error) {
       toast.error('Failed to load assessments');
     } finally {
@@ -50,6 +62,66 @@ export function AssessmentListPage() {
         </Link>
       </div>
 
+      {schedule.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-lg">Bi-Weekly Skill Checks</CardTitle>
+                <CardDescription>
+                  Every {cycleMeta.cycleDays} days, each added skill gets a fresh randomized set of questions. Complete each check within {cycleMeta.windowDays} days.
+                </CardDescription>
+              </div>
+              <Badge variant="outline" className="w-fit text-xs">
+                {schedule.filter((s) => s.status === 'pending' && s.hasAssessment).length} due now
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {schedule.map((item) => {
+                const statusBadge = item.status === 'completed'
+                  ? { variant: 'success', text: `Next in ${item.daysRemaining}d` }
+                  : item.status === 'overdue'
+                  ? { variant: 'destructive', text: `Overdue ${item.daysOverdue}d` }
+                  : { variant: 'warning', text: `Due in ${item.daysRemaining}d` };
+
+                return (
+                  <div
+                    key={item.workerSkillId}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 bg-card"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-sm truncate">{item.skill?.name}</span>
+                        <Badge variant={statusBadge.variant} className="text-[11px]">
+                          {statusBadge.text}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Cycle #{item.cycleNumber}
+                        {item.hasAssessment
+                          ? ` · ${item.questionsPerAttempt} randomized questions`
+                          : ' · Quiz bank coming soon'}
+                      </p>
+                    </div>
+                    {item.hasAssessment ? (
+                      <Link to={`/worker/assessments/${item.assessmentId}`}>
+                        <Button size="sm" variant={item.status === 'completed' ? 'outline' : 'default'}>
+                          {item.status === 'completed' ? 'Practice' : 'Start Check'}
+                        </Button>
+                      </Link>
+                    ) : (
+                      <Badge variant="outline" className="text-[11px] shrink-0">Work-verify</Badge>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {assessments.map((a) => (
           <Card key={a._id} className="hover:border-primary/30 transition-all flex flex-col justify-between">
@@ -67,16 +139,43 @@ export function AssessmentListPage() {
             </CardHeader>
 
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1"><Clock size={14} /> {a.timeLimit} mins</span>
+                <span className="flex items-center gap-1"><ClipboardList size={14} /> {a.questionsPerAttempt || a.totalQuestions || 0} Qs</span>
                 <span className="flex items-center gap-1"><Award size={14} /> Pass: {a.passingScore}%</span>
               </div>
 
-              <Link to={`/worker/assessments/${a._id}`}>
-                <Button className="w-full">
-                  {a.myBestResult ? 'Retake Quiz' : 'Start Assessment'} <ArrowRight size={16} className="ml-2" />
+              {a.skillPassed ? (
+                <div className="space-y-2">
+                  <Badge variant="success" className="w-full justify-center py-1.5">
+                    <CheckCircle size={14} className="mr-1.5" /> Skill Passed (Locked for Cycle)
+                  </Badge>
+                  {a.certificateId && (
+                    <Link to={`/verify/${a.certificateId}`} className="block">
+                      <Button variant="outline" className="w-full">
+                        View Certificate &amp; Report <ArrowRight size={16} className="ml-2" />
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              ) : a.retakesRemaining === 0 && a.attemptsUsed > 0 ? (
+                <Button disabled className="w-full" variant="outline">
+                  Attempt Limit Reached (Next Cycle)
                 </Button>
-              </Link>
+              ) : (
+                <div className="space-y-1.5">
+                  {a.attemptsUsed > 0 && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {a.retakesRemaining} retake{a.retakesRemaining === 1 ? '' : 's'} remaining ({a.attemptsUsed}/{a.maxAttempts} used)
+                    </p>
+                  )}
+                  <Link to={`/worker/assessments/${a._id}`}>
+                    <Button className="w-full">
+                      {a.attemptsUsed > 0 ? 'Retake Quiz' : 'Start Assessment'} <ArrowRight size={16} className="ml-2" />
+                    </Button>
+                  </Link>
+                </div>
+              )}
             </CardContent>
           </Card>
         ))}
@@ -122,8 +221,13 @@ export function TakeAssessmentPage() {
         timeLeftRef.current = initialSecs;
         setTimeLeft(initialSecs);
       } catch (error) {
-        toast.error('Failed to load assessment');
-        navigate('/worker/assessments');
+        const msg = error.response?.data?.message || 'Failed to load assessment';
+        toast.error(msg);
+        if (error.response?.data?.data?.certificateId) {
+          navigate(`/verify/${error.response.data.data.certificateId}`);
+        } else {
+          navigate('/worker/assessments');
+        }
       } finally {
         setLoading(false);
       }
@@ -264,6 +368,46 @@ export function TakeAssessmentPage() {
               </p>
             )}
           </div>
+
+          {!result.cheatingFlag && (
+            <div className="grid grid-cols-3 gap-2 text-xs text-center">
+              <div className="p-2.5 rounded-md border border-border bg-secondary/20">
+                <p className="text-muted-foreground">Percentile</p>
+                <p className="font-mono font-bold text-foreground">Top {Math.max(1, 100 - (result.percentile || 0))}%</p>
+              </div>
+              <div className="p-2.5 rounded-md border border-border bg-secondary/20">
+                <p className="text-muted-foreground">Avg / Question</p>
+                <p className="font-mono font-bold text-foreground">{result.avgTimePerQuestion || 0}s</p>
+              </div>
+              <div className="p-2.5 rounded-md border border-border bg-secondary/20">
+                <p className="text-muted-foreground">Retakes Left</p>
+                <p className="font-mono font-bold text-foreground">{result.passed ? 'Passed' : `${result.retakesRemaining ?? 0}/2`}</p>
+              </div>
+            </div>
+          )}
+
+          {result.passed && result.certificate?.certificateId && (
+            <div className="p-4 rounded-lg border border-emerald-500/40 bg-emerald-500/5 space-y-3 text-left">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold">
+                    Certificate Issued
+                  </p>
+                  <p className="font-mono text-sm font-bold text-foreground">{result.certificate.certificateId}</p>
+                </div>
+                <Link to={`/verify/${result.certificate.certificateId}`}>
+                  <Button size="sm">View &amp; Print Certificate</Button>
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {!result.passed && Array.isArray(result.weakAreas) && result.weakAreas.length > 0 && (
+            <div className="p-3 rounded-md border border-amber-500/30 bg-amber-500/5 text-xs text-left">
+              <p className="font-semibold text-foreground mb-1">Focus Areas Before Next Retake</p>
+              <p className="text-muted-foreground">{result.weakAreas.join(' · ')}</p>
+            </div>
+          )}
 
           {!result.cheatingFlag && diffEntries.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">

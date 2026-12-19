@@ -1,6 +1,10 @@
 const Assessment = require('../models/Assessment');
 const AssessmentQuestion = require('../models/AssessmentQuestion');
 const Skill = require('../models/Skill');
+const coreWebBank = require('./banks/coreWeb');
+const backendDataBank = require('./banks/backendData');
+
+const EXTRA_BANKS = { ...coreWebBank, ...backendDataBank };
 
 const ASSESSMENT_CATALOG = [
   {
@@ -475,7 +479,331 @@ const ASSESSMENT_CATALOG = [
       },
     ],
   },
+  {
+    skillName: 'Git',
+    title: 'Git & GitHub Workflows',
+    description: 'Branching, rebasing, conflict resolution, pull requests, debugging history, and repository security.',
+    timeLimit: 25,
+    passingScore: 70,
+    questions: [
+      {
+        questionText: 'Which command creates a new branch and immediately switches to it in modern Git?',
+        options: [
+          { text: 'git switch -c feature/auth', isCorrect: true },
+          { text: 'git branch -m feature/auth', isCorrect: false },
+          { text: 'git commit -b feature/auth', isCorrect: false },
+          { text: 'git init feature/auth', isCorrect: false },
+        ],
+        difficulty: 'easy',
+      },
+      {
+        questionText: 'What is the safest command to undo a commit that has already been pushed to a shared main branch?',
+        options: [
+          { text: 'git revert <commit>', isCorrect: true },
+          { text: 'git reset --hard <commit> && git push --force', isCorrect: false },
+          { text: 'git rebase -i HEAD~2', isCorrect: false },
+          { text: 'git clean -fd', isCorrect: false },
+        ],
+        difficulty: 'easy',
+      },
+      {
+        questionText: 'What does `git fetch` do compared to `git pull`?',
+        options: [
+          { text: 'Downloads remote refs/objects without modifying your working branch', isCorrect: true },
+          { text: 'Deletes untracked local files before merging', isCorrect: false },
+          { text: 'Automatically rebases your local commits onto main', isCorrect: false },
+          { text: 'Pushes local tags to origin', isCorrect: false },
+        ],
+        difficulty: 'easy',
+      },
+      {
+        questionText: 'Which command lets you temporarily save uncommitted tracked changes and clean your working tree?',
+        options: [
+          { text: 'git stash', isCorrect: true },
+          { text: 'git tag -a', isCorrect: false },
+          { text: 'git cherry-pick', isCorrect: false },
+          { text: 'git reflog', isCorrect: false },
+        ],
+        difficulty: 'easy',
+      },
+      {
+        questionText: 'What is the purpose of a GitHub Pull Request (PR) review workflow?',
+        options: [
+          { text: 'To propose changes from a branch for peer review, CI checks, and discussion before merging', isCorrect: true },
+          { text: 'To bypass branch protection rules on main', isCorrect: false },
+          { text: 'To encrypt repository commits at rest', isCorrect: false },
+          { text: 'To replace local `git add` and `git commit` commands', isCorrect: false },
+        ],
+        difficulty: 'easy',
+      },
+      {
+        questionText: 'Which command shows a concise one-line-per-commit history with a branch graph?',
+        options: [
+          { text: 'git log --oneline --graph --decorate', isCorrect: true },
+          { text: 'git status --graph', isCorrect: false },
+          { text: 'git show --all-branches', isCorrect: false },
+          { text: 'git diff --stat --graph', isCorrect: false },
+        ],
+        difficulty: 'easy',
+      },
+      {
+        questionText: 'How do you unstage a file `app.js` without discarding your local edits to it?',
+        options: [
+          { text: 'git restore --staged app.js', isCorrect: true },
+          { text: 'git rm app.js', isCorrect: false },
+          { text: 'git reset --hard HEAD', isCorrect: false },
+          { text: 'git clean -f app.js', isCorrect: false },
+        ],
+        difficulty: 'easy',
+      },
+      {
+        questionText: 'What does `git diff --staged` display?',
+        options: [
+          { text: 'Changes added to the staging area compared to the last commit (HEAD)', isCorrect: true },
+          { text: 'Differences between two remote repositories', isCorrect: false },
+          { text: 'Only untracked files in the working directory', isCorrect: false },
+          { text: 'Deleted branches on origin', isCorrect: false },
+        ],
+        difficulty: 'easy',
+      },
+      {
+        questionText: 'Why is `git push --force-with-lease` preferred over `git push --force`?',
+        options: [
+          { text: 'It refuses to overwrite remote commits you have not fetched yet', isCorrect: true },
+          { text: 'It skips running pre-push Git hooks', isCorrect: false },
+          { text: 'It compresses objects to save bandwidth', isCorrect: false },
+          { text: 'It merges conflicts automatically on the server', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'How can you find a commit hash after accidentally running `git reset --hard`?',
+        options: [
+          { text: 'Check `git reflog` for the previous HEAD position', isCorrect: true },
+          { text: 'Run `git status --ignored`', isCorrect: false },
+          { text: 'Run `git diff --cached`', isCorrect: false },
+          { text: 'Re-clone the repository with `--depth 1`', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'When should you avoid running `git rebase` on a branch?',
+        options: [
+          { text: 'When it is a shared public branch other developers actively pull from', isCorrect: true },
+          { text: 'When your feature branch has fewer than 5 commits', isCorrect: false },
+          { text: 'When working offline', isCorrect: false },
+          { text: 'When you have already added a .gitignore file', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'What does `git cherry-pick <commit>` accomplish?',
+        options: [
+          { text: 'Applies the changes introduced by a single commit onto the current branch', isCorrect: true },
+          { text: 'Deletes a commit from all branches permanently', isCorrect: false },
+          { text: 'Squashes every commit in the repository into one', isCorrect: false },
+          { text: 'Creates a pull request on GitHub automatically', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'Which file pattern stops future tracking of `.env` files, and what if `.env` was already committed?',
+        options: [
+          { text: 'Add `.env` to `.gitignore` and run `git rm --cached .env`', isCorrect: true },
+          { text: 'Add `.env` to `.gitattributes` only', isCorrect: false },
+          { text: 'Rename `.env` to `env.txt` and push', isCorrect: false },
+          { text: 'Adding `.env` to `.gitignore` automatically removes it from history', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'What happens during a "squash and merge" of a Pull Request on GitHub?',
+        options: [
+          { text: 'All PR commits are combined into a single commit on the base branch', isCorrect: true },
+          { text: 'The base branch history is deleted and replaced by the PR branch', isCorrect: false },
+          { text: 'Each commit is duplicated with a `-copy` suffix', isCorrect: false },
+          { text: 'Merge conflicts are silently discarded', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'What is the difference between a lightweight tag and an annotated tag (`git tag -a`)?',
+        options: [
+          { text: 'Annotated tags store tagger metadata, date, message, and can be GPG-signed', isCorrect: true },
+          { text: 'Lightweight tags can only be placed on merge commits', isCorrect: false },
+          { text: 'Annotated tags automatically deploy releases to npm', isCorrect: false },
+          { text: 'Lightweight tags are encrypted by default', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'What does `git stash pop` do compared to `git stash apply`?',
+        options: [
+          { text: '`pop` restores the stash and removes it from the stash stack; `apply` keeps it', isCorrect: true },
+          { text: '`apply` deletes all untracked files first', isCorrect: false },
+          { text: '`pop` pushes the stash to origin automatically', isCorrect: false },
+          { text: 'They are completely identical aliases', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'During a merge conflict, what do `<<<<<<< HEAD` and `>>>>>>> branch` markers represent?',
+        options: [
+          { text: 'The conflicting sections from your current branch (HEAD) and the incoming branch', isCorrect: true },
+          { text: 'Staged vs unstaged lines in `.git/index`', isCorrect: false },
+          { text: 'Encrypted blobs from GitHub Actions', isCorrect: false },
+          { text: 'Commits missing a GPG signature', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'How do you amend the message of the most recent local commit without adding new staged changes?',
+        options: [
+          { text: 'git commit --amend --only -m "New message"', isCorrect: true },
+          { text: 'git rebase --edit-msg', isCorrect: false },
+          { text: 'git push --rename-head "New message"', isCorrect: false },
+          { text: 'git log --update "New message"', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'What does `git clone --depth 1 <url>` create?',
+        options: [
+          { text: 'A shallow clone containing only the latest commit snapshot to save time/space', isCorrect: true },
+          { text: 'A bare mirror with all branch reflogs', isCorrect: false },
+          { text: 'A clone with only `.github/workflows` files', isCorrect: false },
+          { text: 'A repository without a working tree', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'How can you keep a local branch list clean from remote branches that were already deleted on GitHub?',
+        options: [
+          { text: 'git fetch --prune', isCorrect: true },
+          { text: 'git branch --clean', isCorrect: false },
+          { text: 'git pull --delete-local', isCorrect: false },
+          { text: 'git gc --remote', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'What does a GitHub `CODEOWNERS` file automate?',
+        options: [
+          { text: 'Automatically requests PR reviews from specific users/teams for matching file paths', isCorrect: true },
+          { text: 'Transfers repository billing ownership each month', isCorrect: false },
+          { text: 'Replaces `.gitignore` rules for monorepos', isCorrect: false },
+          { text: 'Generates changelogs on every push', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'What is the difference between `git merge --no-ff` and a fast-forward merge?',
+        options: [
+          { text: '`--no-ff` always creates an explicit merge commit preserving the feature branch topology', isCorrect: true },
+          { text: '`--no-ff` skips running pre-commit hooks', isCorrect: false },
+          { text: 'Fast-forward deletes the target branch automatically', isCorrect: false },
+          { text: '`--no-ff` only works with annotated tags', isCorrect: false },
+        ],
+        difficulty: 'medium',
+      },
+      {
+        questionText: 'What does `git bisect` help you do?',
+        options: [
+          { text: 'Binary-search commit history to find which commit introduced a bug', isCorrect: true },
+          { text: 'Split a large repository into two remotes', isCorrect: false },
+          { text: 'Resolve binary merge conflicts in PNG files', isCorrect: false },
+          { text: 'Compare two GitHub forks without cloning', isCorrect: false },
+        ],
+        difficulty: 'hard',
+      },
+      {
+        questionText: 'If an API secret was accidentally committed and pushed to a public GitHub repo, what is the FIRST critical action?',
+        options: [
+          { text: 'Rotate/revoke the secret immediately, then scrub it from history with git-filter-repo', isCorrect: true },
+          { text: 'Delete the line in a new commit and push normally', isCorrect: false },
+          { text: 'Add the file to `.gitignore` and wait for GC', isCorrect: false },
+          { text: 'Force-push an empty README file only', isCorrect: false },
+        ],
+        difficulty: 'hard',
+      },
+      {
+        questionText: 'What does `git worktree add ../hotfix main` allow you to do?',
+        options: [
+          { text: 'Check out multiple branches simultaneously in separate directories sharing one `.git` repo', isCorrect: true },
+          { text: 'Create a nested submodule inside the current folder', isCorrect: false },
+          { text: 'Mirror a repo across two GitHub organizations', isCorrect: false },
+          { text: 'Run two Git servers on different ports', isCorrect: false },
+        ],
+        difficulty: 'hard',
+      },
+      {
+        questionText: 'During `git rebase -i`, what is the difference between `squash` and `fixup`?',
+        options: [
+          { text: 'Both meld into the previous commit, but `fixup` discards the commit message', isCorrect: true },
+          { text: '`squash` drops the code changes and keeps only the message', isCorrect: false },
+          { text: '`fixup` pushes directly to origin without confirmation', isCorrect: false },
+          { text: 'There is no difference in behavior', isCorrect: false },
+        ],
+        difficulty: 'hard',
+      },
+      {
+        questionText: 'What is a "detached HEAD" state in Git?',
+        options: [
+          { text: 'HEAD points directly to a commit SHA rather than a named branch ref', isCorrect: true },
+          { text: 'The local repository has no configured `origin` remote', isCorrect: false },
+          { text: '`.git/config` has been deleted', isCorrect: false },
+          { text: 'Two branches share the exact same commit message', isCorrect: false },
+        ],
+        difficulty: 'hard',
+      },
+      {
+        questionText: 'Why does `git rebase --onto newbase oldbase feature` exist?',
+        options: [
+          { text: 'To replay only the commits after `oldbase` on `feature` onto `newbase` without dragging earlier commits', isCorrect: true },
+          { text: 'To delete `oldbase` from all contributors machines', isCorrect: false },
+          { text: 'To convert a shallow clone into a bare repository', isCorrect: false },
+          { text: 'To bypass signed-commit verification', isCorrect: false },
+        ],
+        difficulty: 'hard',
+      },
+      {
+        questionText: 'What is the purpose of `git rerere` (reuse recorded resolution)?',
+        options: [
+          { text: 'Records how you resolved a merge conflict and reapplies it automatically if the same conflict recurs', isCorrect: true },
+          { text: 'Re-runs failed GitHub Actions jobs automatically', isCorrect: false },
+          { text: 'Restores deleted tags from origin', isCorrect: false },
+          { text: 'Re-encodes CRLF line endings during push', isCorrect: false },
+        ],
+        difficulty: 'hard',
+      },
+      {
+        questionText: 'Which GitHub Actions setting minimizes blast radius for pull requests from external forks?',
+        options: [
+          { text: 'Restrict `GITHUB_TOKEN` permissions to read-only and avoid exposing secrets on `pull_request`', isCorrect: true },
+          { text: 'Use `pull_request_target` to execute untrusted fork code with write secrets', isCorrect: false },
+          { text: 'Enable `permissions: write-all` globally on every workflow', isCorrect: false },
+          { text: 'Disable branch protection rules for external contributors', isCorrect: false },
+        ],
+        difficulty: 'hard',
+      },
+    ],
+  },
 ];
+
+// Merge modular question banks and standardize all assessments to 25-minute timer
+ASSESSMENT_CATALOG.forEach((item) => {
+  item.timeLimit = 25;
+  const extras = EXTRA_BANKS[item.skillName];
+  if (Array.isArray(extras) && extras.length > 0) {
+    const seen = new Set(item.questions.map((q) => q.questionText));
+    extras.forEach((q) => {
+      if (!seen.has(q.questionText)) {
+        item.questions.push(q);
+        seen.add(q.questionText);
+      }
+    });
+  }
+});
 
 const ensureDefaultAssessments = async () => {
   const skills = await Skill.find({});
@@ -489,7 +817,30 @@ const ensureDefaultAssessments = async () => {
     if (!skillId) continue;
 
     const existing = await Assessment.findOne({ title: item.title });
-    if (existing) continue;
+    if (existing) {
+      const existingQuestions = await AssessmentQuestion.find({ assessmentId: existing._id }).select('questionText');
+      const existingTexts = new Set(existingQuestions.map((q) => q.questionText));
+      const missing = item.questions.filter((q) => !existingTexts.has(q.questionText));
+      if (missing.length > 0) {
+        await AssessmentQuestion.insertMany(
+          missing.map((q, idx) => ({
+            assessmentId: existing._id,
+            questionText: q.questionText,
+            options: q.options,
+            points: 1,
+            difficulty: q.difficulty || 'medium',
+            order: existingQuestions.length + idx,
+          }))
+        );
+      }
+      const newTotal = existingQuestions.length + missing.length;
+      if (existing.totalQuestions !== newTotal || existing.timeLimit !== item.timeLimit) {
+        existing.totalQuestions = newTotal;
+        existing.timeLimit = item.timeLimit;
+        await existing.save();
+      }
+      continue;
+    }
 
     const assessment = await Assessment.create({
       skillId,

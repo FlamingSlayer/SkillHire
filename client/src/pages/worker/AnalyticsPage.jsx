@@ -7,7 +7,7 @@ import {
   Star, CheckCircle2, ShieldCheck, ArrowRight,
   IndianRupee, Target, Clock, Award, TrendingUp, Briefcase, Download, Printer
 } from 'lucide-react';
-import { analyticsAPI } from '@/services/api';
+import { analyticsAPI, leaderboardAPI } from '@/services/api';
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip
@@ -38,14 +38,34 @@ function ScoreMeter({ label, value, colorClass = 'bg-primary', suffix = '%' }) {
 
 export default function WorkerAnalyticsPage() {
   const [data, setData] = useState(null);
+  const [marketGaps, setMarketGaps] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [period, setPeriod] = useState('all'); // all | 90d | 30d
+  const [goal, setGoal] = useState(() => Number(localStorage.getItem('skillhire_worker_goal')) || 25000);
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalDraft, setGoalDraft] = useState(String(goal));
 
   useEffect(() => {
-    analyticsAPI.getWorkerAnalytics()
-      .then((res) => setData(res.data.data))
+    Promise.all([
+      analyticsAPI.getWorkerAnalytics(),
+      leaderboardAPI.getSkillGapAnalysis().catch(() => ({ data: { data: { missingSkills: [] } } })),
+    ])
+      .then(([analyticsRes, gapRes]) => {
+        setData(analyticsRes.data.data);
+        const rawGaps = gapRes.data?.data?.missingSkills || gapRes.data?.data?.recommendations || [];
+        setMarketGaps(Array.isArray(rawGaps) ? rawGaps.slice(0, 5) : []);
+      })
       .catch((error) => console.error(error))
       .finally(() => setLoading(false));
   }, []);
+
+  const saveGoal = (e) => {
+    e.preventDefault();
+    const num = Math.max(1000, Number(goalDraft) || 25000);
+    setGoal(num);
+    localStorage.setItem('skillhire_worker_goal', String(num));
+    setEditingGoal(false);
+  };
 
   if (loading) {
     return (
@@ -77,14 +97,18 @@ export default function WorkerAnalyticsPage() {
 
   const monthlyEarnings = data.monthlyEarnings || [];
   const monthlyJobs = data.monthlyJobs || [];
-  const totalEarnings = monthlyEarnings.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const periodLimit = period === '30d' ? 1 : period === '90d' ? 3 : 999;
+  const filteredEarnings = monthlyEarnings.slice(-periodLimit);
+  const filteredJobs = monthlyJobs.slice(-periodLimit);
+  const totalEarnings = filteredEarnings.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const goalPct = Math.min(100, Math.round((totalEarnings / Math.max(goal, 1)) * 100));
 
   // Merge monthly earnings & jobs into one combined chart dataset
   const monthMap = new Map();
-  monthlyEarnings.forEach((e) => {
+  filteredEarnings.forEach((e) => {
     monthMap.set(e.month, { month: e.month, earnings: Number(e.amount) || 0, jobs: 0 });
   });
-  monthlyJobs.forEach((j) => {
+  filteredJobs.forEach((j) => {
     const existing = monthMap.get(j.month) || { month: j.month, earnings: 0, jobs: 0 };
     existing.jobs = Number(j.count) || 0;
     monthMap.set(j.month, existing);
@@ -141,7 +165,26 @@ export default function WorkerAnalyticsPage() {
                 ? `${verifiedSkills.length} of ${skillGrowth.length} skills verified. Verify ${pendingSkills.length} more to climb client rankings.`
                 : 'Your profile strength and verification metrics are up to date.'}
             </p>
-            <div className="no-print flex flex-wrap gap-2 pt-2">
+            <div className="no-print flex flex-wrap items-center gap-2 pt-2">
+              {[
+                { key: 'all', label: 'All Time' },
+                { key: '90d', label: 'Last 90d' },
+                { key: '30d', label: 'Last 30d' },
+              ].map((pOpt) => (
+                <button
+                  key={pOpt.key}
+                  type="button"
+                  onClick={() => setPeriod(pOpt.key)}
+                  className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                    period === pOpt.key
+                      ? 'bg-orange-500 text-white'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {pOpt.label}
+                </button>
+              ))}
+              <span className="h-4 w-px bg-white/20 mx-1 hidden sm:inline-block" />
               <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 bg-white/10 text-white border-white/20 hover:bg-white/20" onClick={handleExportCsv}>
                 <Download size={13} /> Export CSV
               </Button>
@@ -169,6 +212,81 @@ export default function WorkerAnalyticsPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Goal Tracker + Market Demand Snapshot */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Target size={16} className="text-primary" /> Earning Goal Tracker
+            </CardTitle>
+            <button
+              type="button"
+              onClick={() => { setGoalDraft(String(goal)); setEditingGoal(!editingGoal); }}
+              className="text-xs text-primary font-medium hover:underline"
+            >
+              {editingGoal ? 'Cancel' : 'Edit Target'}
+            </button>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {editingGoal ? (
+              <form onSubmit={saveGoal} className="flex gap-2">
+                <input
+                  type="number"
+                  min="1000"
+                  value={goalDraft}
+                  onChange={(e) => setGoalDraft(e.target.value)}
+                  className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-sm"
+                  placeholder="Target ₹"
+                />
+                <Button type="submit" size="sm">Save</Button>
+              </form>
+            ) : (
+              <>
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-2xl font-bold">₹{totalEarnings.toLocaleString('en-IN')}</p>
+                    <p className="text-xs text-muted-foreground">of ₹{goal.toLocaleString('en-IN')} target</p>
+                  </div>
+                  <Badge variant={goalPct >= 100 ? 'success' : 'secondary'} className="font-mono text-xs">
+                    {goalPct}%
+                  </Badge>
+                </div>
+                <div className="h-3 w-full rounded-full bg-secondary overflow-hidden">
+                  <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${goalPct}%` }} />
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <TrendingUp size={16} className="text-emerald-600" /> In-Demand Skills Snapshot
+            </CardTitle>
+            <Link to="/worker/skill-gap" className="text-xs text-primary font-medium hover:underline">
+              Full Report
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {marketGaps.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {marketGaps.map((g, idx) => (
+                  <Badge key={idx} variant="outline" className="text-xs">
+                    {g.name || g.skillName || g.skill || 'Skill'}
+                    {g.demandCount ? ` · ${g.demandCount} jobs` : ''}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Your current skills cover active marketplace demand. Check the full Skill Gap report anytime.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Bento Grid: Scoreboard + Application Funnel + Work Mix */}

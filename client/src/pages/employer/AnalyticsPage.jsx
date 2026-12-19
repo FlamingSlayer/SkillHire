@@ -29,6 +29,10 @@ const STATUS_META = {
 export default function EmployerAnalyticsPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [period, setPeriod] = useState('all'); // all | 90d | 30d
+  const [hireGoal, setHireGoal] = useState(() => Number(localStorage.getItem('skillhire_hire_goal')) || 5);
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalDraft, setGoalDraft] = useState(String(hireGoal));
 
   useEffect(() => {
     analyticsAPI.getEmployerAnalytics()
@@ -36,6 +40,14 @@ export default function EmployerAnalyticsPage() {
       .catch((error) => console.error(error))
       .finally(() => setLoading(false));
   }, []);
+
+  const saveHireGoal = (e) => {
+    e.preventDefault();
+    const num = Math.max(1, Number(goalDraft) || 5);
+    setHireGoal(num);
+    localStorage.setItem('skillhire_hire_goal', String(num));
+    setEditingGoal(false);
+  };
 
   if (loading) {
     return (
@@ -65,7 +77,9 @@ export default function EmployerAnalyticsPage() {
   const convRate = Math.round(Number(funnel.conversionRate) || 0);
   const statusList = data.statusBreakdown || [];
   const totalStatus = statusList.reduce((sum, s) => sum + (s.count || 0), 0);
-  const monthlyJobs = data.monthlyJobsPosted || [];
+  const periodLimit = period === '30d' ? 1 : period === '90d' ? 3 : 999;
+  const monthlyJobs = (data.monthlyJobsPosted || []).slice(-periodLimit);
+  const hireGoalPct = Math.min(100, Math.round((hired / Math.max(hireGoal, 1)) * 100));
   const avgApplicants = metrics.totalJobsPosted > 0 ? (applied / metrics.totalJobsPosted).toFixed(1) : '0.0';
 
   const handleExportCsv = () => {
@@ -110,7 +124,26 @@ export default function EmployerAnalyticsPage() {
                 ? `${applied} applications received across ${metrics.totalJobsPosted || 0} posted roles (${avgApplicants} avg per job).`
                 : 'Post a role to start tracking candidates, response speed, and hiring outcomes.'}
             </p>
-            <div className="no-print flex flex-wrap gap-2 pt-2">
+            <div className="no-print flex flex-wrap items-center gap-2 pt-2">
+              {[
+                { key: 'all', label: 'All Time' },
+                { key: '90d', label: 'Last 90d' },
+                { key: '30d', label: 'Last 30d' },
+              ].map((pOpt) => (
+                <button
+                  key={pOpt.key}
+                  type="button"
+                  onClick={() => setPeriod(pOpt.key)}
+                  className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                    period === pOpt.key
+                      ? 'bg-orange-500 text-white'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {pOpt.label}
+                </button>
+              ))}
+              <span className="h-4 w-px bg-white/20 mx-1 hidden sm:inline-block" />
               <Link to="/employer/post-job">
                 <Button size="sm" className="h-8 text-xs gap-1.5">
                   <Plus size={13} /> Post New Job
@@ -144,6 +177,50 @@ export default function EmployerAnalyticsPage() {
           </div>
         </div>
       </div>
+
+      {/* Hiring Goal Tracker */}
+      <Card className="border-border bg-card">
+        <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-sm font-bold flex items-center gap-2">
+            <Users size={16} className="text-primary" /> Hiring Goal Tracker
+          </CardTitle>
+          <button
+            type="button"
+            onClick={() => { setGoalDraft(String(hireGoal)); setEditingGoal(!editingGoal); }}
+            className="text-xs text-primary font-medium hover:underline"
+          >
+            {editingGoal ? 'Cancel' : 'Edit Target'}
+          </button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {editingGoal ? (
+            <form onSubmit={saveHireGoal} className="flex gap-2 max-w-xs">
+              <input
+                type="number"
+                min="1"
+                value={goalDraft}
+                onChange={(e) => setGoalDraft(e.target.value)}
+                className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-sm"
+                placeholder="Target hires"
+              />
+              <Button type="submit" size="sm">Save</Button>
+            </form>
+          ) : (
+            <>
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-2xl font-bold">{hired} <span className="text-sm font-normal text-muted-foreground">/ {hireGoal} hires</span></p>
+                  <p className="text-xs text-muted-foreground">{Math.max(0, hireGoal - hired)} remaining to hit your hiring target</p>
+                </div>
+                <span className="font-mono text-sm font-bold text-primary">{hireGoalPct}%</span>
+              </div>
+              <div className="h-3 w-full rounded-full bg-secondary overflow-hidden">
+                <div className="h-full bg-emerald-600 rounded-full transition-all duration-500" style={{ width: `${hireGoalPct}%` }} />
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Bento Grid: Funnel + Portfolio Mix + Next Action */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

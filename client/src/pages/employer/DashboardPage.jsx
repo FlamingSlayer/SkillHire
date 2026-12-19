@@ -57,30 +57,54 @@ export default function EmployerDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Welcome Header */}
-      <div className="rounded-md border border-border bg-card p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      {/* Executive Dark Hero Header */}
+      <div className="rounded-xl bg-[#111827] text-white p-6 md:p-7 border border-white/10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2">
-          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-primary block">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-orange-400 block">
             Client Workspace
           </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
             {employerProfile.companyName || user?.name}
           </h1>
-          <p className="text-sm text-muted-foreground max-w-xl">
+          <p className="text-sm text-slate-300 max-w-xl">
             Post scoped technical jobs, review matched specialists, and manage escrow payouts across active contracts.
           </p>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Link to="/employer/post-job">
+              <Button size="sm" className="h-8 text-xs">
+                <Plus size={13} className="mr-1.5" /> Post a Job
+              </Button>
+            </Link>
+            <Link to="/employer/applications">
+              <Button size="sm" variant="outline" className="h-8 text-xs bg-white/10 text-white border-white/20 hover:bg-white/20">
+                Applications
+              </Button>
+            </Link>
+            <Link to="/employer/recommended-workers">
+              <Button size="sm" variant="outline" className="h-8 text-xs bg-white/10 text-white border-white/20 hover:bg-white/20">
+                Find Workers
+              </Button>
+            </Link>
+            <Link to="/employer/analytics">
+              <Button size="sm" variant="outline" className="h-8 text-xs bg-white/10 text-white border-white/20 hover:bg-white/20">
+                Analytics
+              </Button>
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-3 shrink-0">
-          <Link to="/employer/post-job">
-            <Button>
-              <Plus size={15} className="mr-1.5" /> Post a Job
-            </Button>
-          </Link>
-          <Link to="/employer/recommended-workers">
-            <Button variant="outline">
-              Find Workers
-            </Button>
-          </Link>
+        <div className="grid grid-cols-3 gap-2.5 shrink-0">
+          <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+            <p className="text-xl font-bold text-orange-400">{employerProfile?.totalJobsPosted || 0}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">Posted</p>
+          </div>
+          <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+            <p className="text-xl font-bold text-emerald-400">{employerProfile?.totalJobsCompleted || 0}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">Completed</p>
+          </div>
+          <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+            <p className="text-xl font-bold text-amber-400">{employerProfile?.overallRating?.toFixed(1) || '0.0'}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">Rating</p>
+          </div>
         </div>
       </div>
 

@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Star, CheckCircle2, ShieldCheck, ArrowRight,
-  IndianRupee, Target, Clock, Award, TrendingUp, Briefcase
+  IndianRupee, Target, Clock, Award, TrendingUp, Briefcase, Download, Printer
 } from 'lucide-react';
 import { analyticsAPI } from '@/services/api';
 import {
@@ -99,6 +99,30 @@ export default function WorkerAnalyticsPage() {
   const totalApplied = appStats.total || 0;
   const totalAccepted = appStats.accepted || appStats.selected || Math.round((totalApplied * (appStats.successRate || 0)) / 100);
 
+  const handleExportCsv = () => {
+    const rows = [
+      ['Metric', 'Value'],
+      ['Total Earnings (INR)', totalEarnings],
+      ['Profile Strength (%)', strengthScore],
+      ['Overall Rating', (metrics.overallRating || 0).toFixed(1)],
+      ['Jobs Completed', metrics.totalJobsCompleted || 0],
+      ['Reliability Score (%)', metrics.reliabilityScore || 0],
+      ['On-Time Rate (%)', metrics.onTimeRate || 0],
+      ['Proposal Win Rate (%)', appStats.successRate || 0],
+      ['Verified Skills', `${verifiedSkills.length}/${skillGrowth.length}`],
+    ];
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'skillhire-worker-analytics.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-5">
       {/* Bold Dark Executive Hero */}
@@ -117,6 +141,14 @@ export default function WorkerAnalyticsPage() {
                 ? `${verifiedSkills.length} of ${skillGrowth.length} skills verified. Verify ${pendingSkills.length} more to climb client rankings.`
                 : 'Your profile strength and verification metrics are up to date.'}
             </p>
+            <div className="no-print flex flex-wrap gap-2 pt-2">
+              <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 bg-white/10 text-white border-white/20 hover:bg-white/20" onClick={handleExportCsv}>
+                <Download size={13} /> Export CSV
+              </Button>
+              <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 bg-white/10 text-white border-white/20 hover:bg-white/20" onClick={() => window.print()}>
+                <Printer size={13} /> Print / PDF
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3 shrink-0">

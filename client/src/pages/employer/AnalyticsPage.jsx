@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
-  Briefcase, Users, TrendingUp, Star, Plus, ArrowRight, CheckCircle2, Sparkles
+  Briefcase, Users, TrendingUp, Star, Plus, ArrowRight, CheckCircle2, Sparkles, Download, Printer
 } from 'lucide-react';
 import { analyticsAPI } from '@/services/api';
 import {
@@ -68,6 +68,30 @@ export default function EmployerAnalyticsPage() {
   const monthlyJobs = data.monthlyJobsPosted || [];
   const avgApplicants = metrics.totalJobsPosted > 0 ? (applied / metrics.totalJobsPosted).toFixed(1) : '0.0';
 
+  const handleExportCsv = () => {
+    const rows = [
+      ['Metric', 'Value'],
+      ['Jobs Posted', metrics.totalJobsPosted || 0],
+      ['Jobs Completed', metrics.totalJobsCompleted || 0],
+      ['Applications Received', applied],
+      ['Shortlisted', shortlisted],
+      ['Hired', hired],
+      ['Conversion Rate (%)', convRate],
+      ['Avg Applicants Per Job', avgApplicants],
+      ['Company Rating', (metrics.overallRating || 0).toFixed(1)],
+    ];
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'skillhire-hiring-analytics.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-5">
       {/* Bold Dark Executive Hero */}
@@ -86,12 +110,18 @@ export default function EmployerAnalyticsPage() {
                 ? `${applied} applications received across ${metrics.totalJobsPosted || 0} posted roles (${avgApplicants} avg per job).`
                 : 'Post a role to start tracking candidates, response speed, and hiring outcomes.'}
             </p>
-            <div className="pt-1">
+            <div className="no-print flex flex-wrap gap-2 pt-2">
               <Link to="/employer/post-job">
                 <Button size="sm" className="h-8 text-xs gap-1.5">
                   <Plus size={13} /> Post New Job
                 </Button>
               </Link>
+              <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 bg-white/10 text-white border-white/20 hover:bg-white/20" onClick={handleExportCsv}>
+                <Download size={13} /> Export CSV
+              </Button>
+              <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 bg-white/10 text-white border-white/20 hover:bg-white/20" onClick={() => window.print()}>
+                <Printer size={13} /> Print / PDF
+              </Button>
             </div>
           </div>
 

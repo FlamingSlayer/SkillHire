@@ -68,30 +68,54 @@ export default function WorkerDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Welcome Header */}
-      <div className="rounded-md border border-border bg-card p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      {/* Executive Dark Hero Header */}
+      <div className="rounded-xl bg-[#111827] text-white p-6 md:p-7 border border-white/10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2">
-          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-primary block">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-orange-400 block">
             Worker Workspace
           </span>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
             Welcome back, {user?.name}
           </h1>
-          <p className="text-sm text-muted-foreground max-w-xl">
-            Profile completeness: <span className="font-mono font-semibold text-foreground">{workerProfile?.profileCompleteness || 0}%</span>. Verify skills via quizzes or coding challenges to rank higher on active jobs.
+          <p className="text-sm text-slate-300 max-w-xl">
+            Profile completeness: <span className="font-mono font-semibold text-white">{workerProfile?.profileCompleteness || 0}%</span>. Verify skills via quizzes or coding challenges to rank higher on active jobs.
           </p>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Link to="/worker/jobs">
+              <Button size="sm" className="h-8 text-xs">
+                Find Jobs <ArrowRight size={13} className="ml-1.5" />
+              </Button>
+            </Link>
+            <Link to="/worker/assessments">
+              <Button size="sm" variant="outline" className="h-8 text-xs bg-white/10 text-white border-white/20 hover:bg-white/20">
+                Verify Skills
+              </Button>
+            </Link>
+            <Link to="/worker/portfolio">
+              <Button size="sm" variant="outline" className="h-8 text-xs bg-white/10 text-white border-white/20 hover:bg-white/20">
+                Portfolio
+              </Button>
+            </Link>
+            <Link to="/worker/analytics">
+              <Button size="sm" variant="outline" className="h-8 text-xs bg-white/10 text-white border-white/20 hover:bg-white/20">
+                Analytics
+              </Button>
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-3 shrink-0">
-          <Link to="/worker/jobs">
-            <Button>
-              Find Jobs <ArrowRight size={15} className="ml-2" />
-            </Button>
-          </Link>
-          <Link to="/worker/skills">
-            <Button variant="outline">
-              Manage Skills
-            </Button>
-          </Link>
+        <div className="grid grid-cols-3 gap-2.5 shrink-0">
+          <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+            <p className="text-xl font-bold text-amber-400">{workerProfile?.overallRating?.toFixed(1) || '0.0'}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">Rating</p>
+          </div>
+          <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+            <p className="text-xl font-bold text-emerald-400">{workerProfile?.totalJobsCompleted || 0}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">Done</p>
+          </div>
+          <div className="rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-center">
+            <p className="text-xl font-bold text-orange-400">{workerProfile?.reliabilityScore || 0}%</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">Reliable</p>
+          </div>
         </div>
       </div>
 

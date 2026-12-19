@@ -11,7 +11,7 @@ import toast from 'react-hot-toast';
 export function AssessmentListPage() {
   const [assessments, setAssessments] = useState([]);
   const [schedule, setSchedule] = useState([]);
-  const [cycleMeta, setCycleMeta] = useState({ cycleDays: 14, windowDays: 7 });
+  const [cycleMeta, setCycleMeta] = useState({ cycleDays: 14, windowDays: 7, totalStreak: 0, remindersDueSoonCount: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,6 +30,8 @@ export function AssessmentListPage() {
         setCycleMeta({
           cycleDays: schedRes.data.data.cycleDays || 14,
           windowDays: schedRes.data.data.windowDays || 7,
+          totalStreak: schedRes.data.data.totalStreak || 0,
+          remindersDueSoonCount: schedRes.data.data.remindersDueSoonCount || 0,
         });
       }
     } catch (error) {
@@ -72,9 +74,21 @@ export function AssessmentListPage() {
                   Every {cycleMeta.cycleDays} days, each added skill gets a fresh randomized set of questions. Complete each check within {cycleMeta.windowDays} days.
                 </CardDescription>
               </div>
-              <Badge variant="outline" className="w-fit text-xs">
-                {schedule.filter((s) => s.status === 'pending' && s.hasAssessment).length} due now
-              </Badge>
+              <div className="flex items-center gap-2 flex-wrap">
+                {cycleMeta.totalStreak > 0 && (
+                  <Badge variant="success" className="w-fit text-xs">
+                    Streak: {cycleMeta.totalStreak} cycle{cycleMeta.totalStreak === 1 ? '' : 's'}
+                  </Badge>
+                )}
+                {cycleMeta.remindersDueSoonCount > 0 && (
+                  <Badge variant="warning" className="w-fit text-xs">
+                    {cycleMeta.remindersDueSoonCount} due within 48h
+                  </Badge>
+                )}
+                <Badge variant="outline" className="w-fit text-xs">
+                  {schedule.filter((s) => s.status === 'pending' && s.hasAssessment).length} due now
+                </Badge>
+              </div>
             </div>
           </CardHeader>
           <CardContent>

@@ -80,6 +80,10 @@ const jobSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    requireVerifiedSkills: {
+      type: Boolean,
+      default: false,
+    },
     assessmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Assessment',

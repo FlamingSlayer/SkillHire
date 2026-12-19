@@ -28,7 +28,7 @@ export function PostJobPage() {
     type: 'short-term', duration: '3 days', budget: '',
     estimatedHours: '', workType: 'remote', workersNeeded: 1,
     billingType: 'fixed', hourlyRate: '', weeklyHourCap: '',
-    maxRevisions: 2, deadline: '',
+    maxRevisions: 2, deadline: '', requireVerifiedSkills: false,
   });
   const [attachments, setAttachments] = useState([]);
   const [uploadingSpec, setUploadingSpec] = useState(false);
@@ -167,6 +167,7 @@ export function PostJobPage() {
           estimatedHours: Number(form.estimatedHours) || 0,
           workersNeeded: Number(form.workersNeeded) || 1,
           maxRevisions: Number(form.maxRevisions) || 2,
+      requireVerifiedSkills: Boolean(form.requireVerifiedSkills),
           ...(form.deadline && { deadline: form.deadline }),
           ...(form.billingType === 'hourly' && {
             hourlyRate: Number(form.hourlyRate) || 0,
@@ -376,6 +377,15 @@ export function PostJobPage() {
                     />
                   </div>
                 </div>
+                <label className="flex items-center gap-2.5 text-sm cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.requireVerifiedSkills)}
+                    onChange={(e) => setForm({ ...form, requireVerifiedSkills: e.target.checked })}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>Require applicants to have at least one verified skill matching this job</span>
+                </label>
                 {form.billingType === 'hourly' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">

@@ -73,7 +73,9 @@ const getEmployerById = asyncHandler(async (req, res) => {
   }
 
   const Feedback = require('../models/Feedback');
-  const [profile, jobsPosted, jobsCompleted, openJobs, feedbacks] = await Promise.all([
+  const Escrow = require('../models/Escrow');
+  const Dispute = require('../models/Dispute');
+  const [profile, jobsPosted, jobsCompleted, openJobs, feedbacks, escrowFundedCount, disputesCount] = await Promise.all([
     EmployerProfile.findOne({ userId: req.params.id }).select('-walletBalance -escrowHeld'),
     Job.countDocuments({ employerId: req.params.id }),
     Job.countDocuments({ employerId: req.params.id, status: 'completed' }),
@@ -87,11 +89,20 @@ const getEmployerById = asyncHandler(async (req, res) => {
       .populate('jobId', 'title')
       .sort({ createdAt: -1 })
       .limit(10),
+    Escrow.countDocuments({ employerId: req.params.id, status: { $in: ['held', 'released'] } }),
+    Dispute.countDocuments({ respondentId: req.params.id }),
   ]);
 
   const avgRating = feedbacks.length
     ? Number((feedbacks.reduce((sum, f) => sum + (f.overallRating || 0), 0) / feedbacks.length).toFixed(1))
     : null;
+  const escrowRate = jobsPosted > 0 ? Math.min(100, Math.round((escrowFundedCount / jobsPosted) * 100)) : 100;
+  const disputeRate = jobsPosted > 0 ? Math.round((disputesCount / jobsPosted) * 100) : 0;
+  const ratingPoints = avgRating ? (avgRating / 5) * 40 : 28;
+  const trustScore = Math.max(0, Math.min(100, Math.round(
+    ratingPoints + (escrowRate * 0.35) + ((100 - disputeRate) * 0.25)
+  )));
+  const trustLabel = trustScore >= 85 ? 'High Trust' : trustScore >= 65 ? 'Verified Employer' : 'Building History';
 
   apiResponse(res, 200, true, 'Employer profile retrieved', {
     user: {
@@ -110,6 +121,14 @@ const getEmployerById = asyncHandler(async (req, res) => {
       completionRate: jobsPosted > 0 ? Math.round((jobsCompleted / jobsPosted) * 100) : 0,
       avgRating,
       reviewCount: feedbacks.length,
+    },
+    trustScore: {
+      score: trustScore,
+      label: trustLabel,
+      escrowFundedCount,
+      escrowRate,
+      disputeRate,
+      completedJobs: jobsCompleted,
     },
     openJobs,
     reviews: feedbacks,

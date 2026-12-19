@@ -20,6 +20,25 @@ const applyForJob = asyncHandler(async (req, res) => {
   const existing = await Application.findOne({ jobId, workerId: req.user._id });
   if (existing) return apiResponse(res, 400, false, 'You have already applied for this job');
 
+  // Enforce verified skill requirement if employer enabled it
+  if (job.requireVerifiedSkills && Array.isArray(job.requiredSkills) && job.requiredSkills.length > 0) {
+    const WorkerSkill = require('../models/WorkerSkill');
+    const reqSkillIds = job.requiredSkills.map((rs) => rs.skillId).filter(Boolean);
+    const verifiedMatch = await WorkerSkill.findOne({
+      workerId: req.user._id,
+      skillId: { $in: reqSkillIds },
+      verificationStatus: { $in: ['assessment-verified', 'practical-verified', 'work-verified'] },
+    });
+    if (!verifiedMatch) {
+      return apiResponse(
+        res,
+        400,
+        false,
+        'This job requires at least one verified skill matching the job requirements. Please pass a skill assessment first.'
+      );
+    }
+  }
+
   // Calculate match score
   const matchInfo = await calculateMatchScore(req.user._id, job);
 
@@ -93,7 +112,30 @@ const getJobApplications = asyncHandler(async (req, res) => {
     .populate('workerId', 'name avatar location')
     .sort({ matchScore: -1 });
 
-  apiResponse(res, 200, true, 'Applications retrieved', { applications, job });
+  const SkillCertificate = require('../models/SkillCertificate');
+  const workerIds = applications.map((a) => a.workerId?._id).filter(Boolean);
+  const certs = await SkillCertificate.find({
+    workerId: { $in: workerIds },
+    validUntil: { $gt: new Date() },
+  }).select('workerId certificateId skillName scorePercentage');
+
+  const certsByWorker = new Map();
+  certs.forEach((c) => {
+    const key = c.workerId.toString();
+    if (!certsByWorker.has(key)) certsByWorker.set(key, []);
+    certsByWorker.get(key).push({
+      certificateId: c.certificateId,
+      skillName: c.skillName,
+      scorePercentage: c.scorePercentage,
+    });
+  });
+
+  const enriched = applications.map((a) => ({
+    ...a.toObject(),
+    certificates: certsByWorker.get(a.workerId?._id?.toString()) || [],
+  }));
+
+  apiResponse(res, 200, true, 'Applications retrieved', { applications: enriched, job });
 });
 
 // Employer: Update application status (shortlist, select, reject)

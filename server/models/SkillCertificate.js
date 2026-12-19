@@ -18,6 +18,11 @@ const skillCertificateSchema = new mongoose.Schema(
       ref: 'Assessment',
       required: true,
     },
+    sourceType: {
+      type: String,
+      enum: ['assessment', 'practical'],
+      default: 'assessment',
+    },
     skillId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Skill',

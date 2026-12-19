@@ -113,7 +113,8 @@ const getWorkerById = asyncHandler(async (req, res) => {
 
   const profile = await WorkerProfile.findOne({ userId: req.params.id })
     .select('-walletBalance -escrowHeld -githubVerification');
-  const [skills, proofOfWork, portfolioProjects, revealedFeedbacks, endorsements] = await Promise.all([
+  const SkillCertificate = require('../models/SkillCertificate');
+  const [skills, proofOfWork, portfolioProjects, revealedFeedbacks, endorsements, certificates] = await Promise.all([
     WorkerSkill.find({ workerId: req.params.id }).populate('skillId'),
     ProofOfWork.find({ workerId: req.params.id }).populate('skillsUsed').sort({ createdAt: -1 }),
     Portfolio.find({ userId: req.params.id }).sort({ createdAt: -1 }).limit(12),
@@ -127,6 +128,10 @@ const getWorkerById = asyncHandler(async (req, res) => {
       .populate('skillId', 'name')
       .sort({ createdAt: -1 })
       .limit(15),
+    SkillCertificate.find({ workerId: req.params.id, validUntil: { $gt: new Date() } })
+      .select('certificateId skillName scorePercentage issuedAt validUntil')
+      .sort({ issuedAt: -1 })
+      .limit(12),
   ]);
 
   // Apply privacy settings
@@ -166,6 +171,7 @@ const getWorkerById = asyncHandler(async (req, res) => {
     portfolioProjects,
     revealedFeedbacks,
     endorsements,
+    certificates,
     screeningSummary,
   });
 });
@@ -548,6 +554,30 @@ const syncGithubProfile = asyncHandler(async (req, res) => {
         clientFeedback: `Cryptographically verified via GitHub Sync (Stars: ${repo.stargazers_count}, Language: ${repo.language || 'Multi-language'})`,
       });
     }
+  }
+
+  // Auto-verify Git skill on WorkerSkill when GitHub ownership is verified
+  const Skill = require('../models/Skill');
+  const gitSkill = await Skill.findOne({ name: /^git$/i });
+  if (gitSkill) {
+    const existingGit = await WorkerSkill.findOne({ workerId: req.user._id, skillId: gitSkill._id });
+    const nextGitStatus = existingGit?.verificationStatus === 'work-verified'
+      ? 'work-verified'
+      : 'practical-verified';
+    await WorkerSkill.findOneAndUpdate(
+      { workerId: req.user._id, skillId: gitSkill._id },
+      {
+        $set: {
+          verificationStatus: nextGitStatus,
+          lastVerifiedAt: new Date(),
+        },
+        $setOnInsert: {
+          proficiencyLevel: 'intermediate',
+          selfDeclared: false,
+        },
+      },
+      { upsert: true }
+    );
   }
 
   apiResponse(res, 200, true, `GitHub account @${cleanUsername} ownership successfully verified! You can now remove the verification code from your GitHub bio.`, {

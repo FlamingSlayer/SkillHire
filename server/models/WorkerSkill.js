@@ -50,6 +50,10 @@ const workerSkillSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    verificationStreak: {
+      type: Number,
+      default: 0,
+    },
   },
   { timestamps: true }
 );

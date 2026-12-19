@@ -116,7 +116,7 @@ export default function PublicWorkerProfilePage() {
     );
   }
 
-  const { user, profile = {}, skills = [], proofOfWork = [], portfolioProjects = [], revealedFeedbacks = [], endorsements = [], screeningSummary } = data;
+  const { user, profile = {}, skills = [], proofOfWork = [], portfolioProjects = [], revealedFeedbacks = [], endorsements = [], certificates = [], screeningSummary } = data;
   const ghLink = safeUrl(profile?.githubUrl);
   const liLink = safeUrl(profile?.linkedinUrl);
 
@@ -379,6 +379,29 @@ export default function PublicWorkerProfilePage() {
               )}
             </CardContent>
           </Card>
+
+          {certificates.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Award size={18} className="text-emerald-500" /> Verified Certificates ({certificates.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                {certificates.map((cert) => (
+                  <Link
+                    key={cert.certificateId}
+                    to={`/verify/${cert.certificateId}`}
+                    className="inline-flex items-center gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/5 px-3 py-1.5 text-xs hover:bg-emerald-500/10 transition-colors"
+                  >
+                    <span className="font-semibold text-foreground">{cert.skillName}</span>
+                    <span className="font-mono text-emerald-700 dark:text-emerald-400">{cert.scorePercentage}%</span>
+                    <ExternalLink size={11} className="text-muted-foreground" />
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

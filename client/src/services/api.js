@@ -100,6 +100,7 @@ export const assessmentAPI = {
   getAll: () => api.get('/assessments'),
   getMySchedule: () => api.get('/assessments/my-schedule'),
   getMyCertificates: () => api.get('/assessments/my-certificates'),
+  getAdminAnalytics: () => api.get('/assessments/admin/analytics'),
   verifyCertificate: (certificateId) => api.get(`/assessments/certificates/${certificateId}`),
   getById: (id) => api.get(`/assessments/${id}`),
   submit: (id, data) => api.post(`/assessments/${id}/submit`, data),

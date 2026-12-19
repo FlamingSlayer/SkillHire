@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 
 export function AdminAssessmentsPage() {
   const [assessments, setAssessments] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [skills, setSkills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -51,11 +52,13 @@ export function AdminAssessmentsPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [assRes, skillRes] = await Promise.all([
+      const [assRes, skillRes, analyticsRes] = await Promise.all([
         assessmentAPI.getAll(),
         skillAPI.getAll(),
+        assessmentAPI.getAdminAnalytics().catch(() => null),
       ]);
       setAssessments(assRes.data.data.assessments || []);
+      if (analyticsRes?.data?.data) setAnalytics(analyticsRes.data.data);
       const allSkills = skillRes.data.data.skills || [];
       setSkills(allSkills);
       if (allSkills.length > 0) {
@@ -172,6 +175,39 @@ export function AdminAssessmentsPage() {
           {showCreateModal ? 'Close Form' : 'Create New Assessment'}
         </Button>
       </div>
+
+      {analytics?.summary && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Question Banks</p>
+              <p className="text-2xl font-bold mt-1">{analytics.summary.totalAssessments}</p>
+              <p className="text-[11px] text-muted-foreground">{analytics.summary.totalQuestions} total questions</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Overall Pass Rate</p>
+              <p className="text-2xl font-bold mt-1">{analytics.summary.passRate}%</p>
+              <p className="text-[11px] text-muted-foreground">{analytics.summary.totalPassed}/{analytics.summary.totalAttempts} attempts</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Certificates Issued</p>
+              <p className="text-2xl font-bold mt-1">{analytics.summary.certificatesIssued}</p>
+              <p className="text-[11px] text-muted-foreground">{analytics.summary.practicalCertificates} practical sandbox</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">Flagged Violations</p>
+              <p className="text-2xl font-bold mt-1 text-rose-500">{analytics.summary.totalFlagged}</p>
+              <p className="text-[11px] text-muted-foreground">Tab-switch proctoring flags</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Creation Modal / Form Drawer */}
       {showCreateModal && (

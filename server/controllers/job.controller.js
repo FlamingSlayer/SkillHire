@@ -65,6 +65,7 @@ const createJob = asyncHandler(async (req, res) => {
     ...(workersNeeded !== undefined && { workersNeeded: Math.max(1, parseInt(workersNeeded, 10) || 1) }),
     ...(visibility && { visibility }),
     ...(assessmentId && { assessmentId }),
+    ...(req.body.requireVerifiedSkills !== undefined && { requireVerifiedSkills: Boolean(req.body.requireVerifiedSkills) }),
     ...(parsedMilestones.length > 0 && { milestones: parsedMilestones }),
     ...(req.body.billingType && ['fixed', 'hourly'].includes(req.body.billingType) && { billingType: req.body.billingType }),
     ...(req.body.hourlyRate !== undefined && { hourlyRate: Math.max(0, Number(req.body.hourlyRate) || 0) }),

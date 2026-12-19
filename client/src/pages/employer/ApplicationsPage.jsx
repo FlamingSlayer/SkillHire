@@ -349,11 +349,21 @@ export function EmployerApplicationsPage() {
                       <AvatarFallback>{app.workerId?.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold text-lg">{app.workerId?.name}</h3>
                         <Badge variant="success" className="font-bold text-xs bg-emerald-500/20 text-emerald-400 border-0">
                           <Target size={10} className="mr-1" /> {Math.round(app.matchScore || 0)}% Match
                         </Badge>
+                        {Array.isArray(app.certificates) && app.certificates.slice(0, 3).map((cert) => (
+                          <Link
+                            key={cert.certificateId}
+                            to={`/verify/${cert.certificateId}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+                          >
+                            {cert.skillName} {cert.scorePercentage}%
+                          </Link>
+                        ))}
                       </div>
                       <p className="text-xs text-muted-foreground">{app.workerId?.location || 'Remote Worker'}</p>
                       {app.coverNote && (

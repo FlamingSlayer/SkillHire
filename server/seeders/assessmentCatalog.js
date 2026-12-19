@@ -3,6 +3,8 @@ const AssessmentQuestion = require('../models/AssessmentQuestion');
 const Skill = require('../models/Skill');
 const coreWebBank = require('./banks/coreWeb');
 const backendDataBank = require('./banks/backendData');
+const devopsToolsCatalog = require('./banks/devopsTools');
+const frontendTestingCatalog = require('./banks/frontendTesting');
 
 const EXTRA_BANKS = { ...coreWebBank, ...backendDataBank };
 
@@ -790,7 +792,8 @@ const ASSESSMENT_CATALOG = [
   },
 ];
 
-// Merge modular question banks and standardize all assessments to 25-minute timer
+// Append full 30-question skill catalogs and standardize all assessments to 25-minute timer
+ASSESSMENT_CATALOG.push(...devopsToolsCatalog, ...frontendTestingCatalog);
 ASSESSMENT_CATALOG.forEach((item) => {
   item.timeLimit = 25;
   const extras = EXTRA_BANKS[item.skillName];

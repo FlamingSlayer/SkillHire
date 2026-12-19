@@ -59,7 +59,7 @@ export default function PublicEmployerProfilePage() {
     );
   }
 
-  const { user: empUser, profile, stats = {}, openJobs = [], reviews = [] } = data;
+  const { user: empUser, profile, stats = {}, trustScore = null, openJobs = [], reviews = [] } = data;
   const companyName = profile?.companyName || empUser.name;
 
   return (
@@ -178,6 +178,33 @@ export default function PublicEmployerProfilePage() {
             </div>
           </CardContent>
         </Card>
+
+        {trustScore && (
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <CardTitle className="text-lg">Hiring Integrity &amp; Trust Score</CardTitle>
+                <Badge variant={trustScore.score >= 85 ? 'success' : trustScore.score >= 65 ? 'outline' : 'warning'}>
+                  {trustScore.label} · {trustScore.score}/100
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="grid grid-cols-3 gap-3 text-center text-xs">
+              <div className="rounded-md border border-border p-3 bg-secondary/20">
+                <p className="text-muted-foreground">Escrow Funded</p>
+                <p className="text-base font-bold text-foreground mt-0.5">{trustScore.escrowRate}%</p>
+              </div>
+              <div className="rounded-md border border-border p-3 bg-secondary/20">
+                <p className="text-muted-foreground">Dispute Rate</p>
+                <p className="text-base font-bold text-foreground mt-0.5">{trustScore.disputeRate}%</p>
+              </div>
+              <div className="rounded-md border border-border p-3 bg-secondary/20">
+                <p className="text-muted-foreground">Jobs Completed</p>
+                <p className="text-base font-bold text-foreground mt-0.5">{trustScore.completedJobs}</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {profile?.description && (
           <Card>

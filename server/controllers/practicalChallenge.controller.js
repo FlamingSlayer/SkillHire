@@ -361,6 +361,7 @@ const executeChallenge = asyncHandler(async (req, res) => {
   const { allPassed, passedCount, totalTests, score, testResults, runner } = suiteResult;
 
   // Award Level 3 Practical Verification only on full submission (never on sample-only test runs)
+  let certificate = null;
   if (!sampleOnly && allPassed && req.user.role === 'worker') {
     let targetSkillId = challenge.skillId?._id || challenge.skillId;
     if (!targetSkillId) {
@@ -383,6 +384,7 @@ const executeChallenge = asyncHandler(async (req, res) => {
           $set: {
             verificationStatus: nextStatus,
             assessmentScore: Math.max(existingSkill?.assessmentScore || 0, 100),
+            lastVerifiedAt: new Date(),
           },
           $setOnInsert: {
             proficiencyLevel: 'intermediate',
@@ -390,6 +392,29 @@ const executeChallenge = asyncHandler(async (req, res) => {
         },
         { upsert: true }
       );
+
+      const SkillCertificate = require('../models/SkillCertificate');
+      const { generateCertificateId, DAY_MS, CYCLE_DAYS } = require('../services/assessmentCycle.service');
+      const skillDoc = await Skill.findById(targetSkillId);
+      const existingCert = await SkillCertificate.findOne({
+        workerId: req.user._id,
+        assessmentId: challenge._id,
+        sourceType: 'practical',
+        validUntil: { $gt: new Date() },
+      });
+      certificate = existingCert || await SkillCertificate.create({
+        certificateId: generateCertificateId('CODE'),
+        workerId: req.user._id,
+        assessmentId: challenge._id,
+        sourceType: 'practical',
+        skillId: targetSkillId,
+        skillName: skillDoc?.name || 'Coding',
+        assessmentTitle: `${challenge.title} (Practical Sandbox)`,
+        scorePercentage: score,
+        passingScore: 100,
+        issuedAt: new Date(),
+        validUntil: new Date(Date.now() + CYCLE_DAYS * DAY_MS),
+      });
     }
   }
 
@@ -401,6 +426,7 @@ const executeChallenge = asyncHandler(async (req, res) => {
     score,
     language,
     runner,
+    certificate,
     testResults,
   });
 });

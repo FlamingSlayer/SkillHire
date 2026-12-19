@@ -121,13 +121,43 @@ const getMySchedule = asyncHandler(async (req, res) => {
         assessmentTitle: assessment?.title || null,
         questionsPerAttempt: assessment ? Math.min(QUESTIONS_PER_ATTEMPT, assessment.totalQuestions || QUESTIONS_PER_ATTEMPT) : 0,
         certificateId: latestCert?.certificateId || null,
+        verificationStreak: ws.verificationStreak || 0,
         ...cycle,
       };
     });
 
+  const remindersDueSoon = schedule.filter((s) => s.status === 'pending' && s.hasAssessment && s.daysRemaining <= 2);
+  const totalStreak = schedule.reduce((max, s) => Math.max(max, s.verificationStreak || 0), 0);
+
+  // Create deduplicated 48h reminder notification per skill cycle
+  if (remindersDueSoon.length > 0) {
+    const Notification = require('../models/Notification');
+    const { createNotification } = require('../services/notification.service');
+    for (const item of remindersDueSoon) {
+      const title = `Skill Check Due Soon: ${item.skill?.name || 'Skill'}`;
+      const exists = await Notification.findOne({
+        userId: req.user._id,
+        title,
+        relatedId: item.workerSkillId,
+      });
+      if (!exists) {
+        await createNotification(
+          req.user._id,
+          'system',
+          title,
+          `Complete your ${item.skill?.name} bi-weekly assessment within ${item.daysRemaining} day(s) to keep your streak.`,
+          'skill',
+          item.workerSkillId
+        );
+      }
+    }
+  }
+
   apiResponse(res, 200, true, 'Assessment schedule retrieved', {
     cycleDays: CYCLE_DAYS,
     windowDays: WINDOW_DAYS,
+    totalStreak,
+    remindersDueSoonCount: remindersDueSoon.length,
     schedule,
   });
 });
@@ -354,18 +384,34 @@ const submitAssessment = asyncHandler(async (req, res) => {
       : 'assessment-verified';
     const cycleUpdates = advanceCycleAfterPass();
 
+    // Auto-calculate proficiency level from score & hard-question accuracy
+    const hardStat = difficultyBreakdown.hard || { correct: 0, total: 0 };
+    const hardPct = hardStat.total > 0 ? Math.round((hardStat.correct / hardStat.total) * 100) : percentage;
+    const rank = { beginner: 1, intermediate: 2, advanced: 3, expert: 4 };
+    const earnedLevel = (percentage >= 90 && hardPct >= 60)
+      ? 'expert'
+      : percentage >= 80
+      ? 'advanced'
+      : 'intermediate';
+    const nextLevel = existingSkill && (rank[existingSkill.proficiencyLevel] || 1) > rank[earnedLevel]
+      ? existingSkill.proficiencyLevel
+      : earnedLevel;
+
+    // On-time streak increment (reset to 1 if overdue)
+    const wasOnTime = !existingSkill?.cycleDueAt || Date.now() <= new Date(existingSkill.cycleDueAt).getTime();
+    const nextStreak = wasOnTime ? (existingSkill?.verificationStreak || 0) + 1 : 1;
+
     await WorkerSkill.findOneAndUpdate(
       { workerId: req.user._id, skillId: skillObjectId },
       {
         $set: {
           verificationStatus: nextStatus,
+          proficiencyLevel: nextLevel,
+          verificationStreak: nextStreak,
           assessmentScore: Math.max(existingSkill?.assessmentScore || 0, percentage),
           ...cycleUpdates,
         },
         $inc: { cycleNumber: 1 },
-        $setOnInsert: {
-          proficiencyLevel: 'intermediate',
-        },
       },
       { upsert: true, returnDocument: 'after' }
     );
@@ -508,6 +554,56 @@ const createAssessment = asyncHandler(async (req, res) => {
   apiResponse(res, 201, true, 'Assessment created', { assessment });
 });
 
+// Admin: Assessment analytics summary (attempts, pass rate, flagged, certificates)
+const getAdminAnalytics = asyncHandler(async (_req, res) => {
+  await ensureDefaultAssessments();
+  const [assessments, results, certs] = await Promise.all([
+    Assessment.find({ isActive: true }).populate('skillId', 'name category'),
+    AssessmentResult.find({}).select('assessmentId percentage passed cheatingFlag'),
+    SkillCertificate.find({}).select('assessmentId sourceType'),
+  ]);
+
+  const totalAttempts = results.length;
+  const totalPassed = results.filter((r) => r.passed).length;
+  const totalFlagged = results.filter((r) => r.cheatingFlag).length;
+  const passRate = totalAttempts > 0 ? Math.round((totalPassed / totalAttempts) * 100) : 0;
+
+  const byAssessment = assessments.map((a) => {
+    const aId = a._id.toString();
+    const rows = results.filter((r) => r.assessmentId.toString() === aId);
+    const passed = rows.filter((r) => r.passed).length;
+    const flagged = rows.filter((r) => r.cheatingFlag).length;
+    const avgScore = rows.length > 0
+      ? Math.round(rows.reduce((sum, r) => sum + (r.percentage || 0), 0) / rows.length)
+      : 0;
+    return {
+      assessmentId: a._id,
+      title: a.title,
+      skillName: a.skillId?.name || 'Skill',
+      questionBankSize: a.totalQuestions || 0,
+      attempts: rows.length,
+      passed,
+      flagged,
+      passRate: rows.length > 0 ? Math.round((passed / rows.length) * 100) : 0,
+      avgScore,
+    };
+  });
+
+  apiResponse(res, 200, true, 'Assessment analytics retrieved', {
+    summary: {
+      totalAssessments: assessments.length,
+      totalQuestions: assessments.reduce((sum, a) => sum + (a.totalQuestions || 0), 0),
+      totalAttempts,
+      totalPassed,
+      totalFlagged,
+      passRate,
+      certificatesIssued: certs.length,
+      practicalCertificates: certs.filter((c) => c.sourceType === 'practical').length,
+    },
+    byAssessment,
+  });
+});
+
 module.exports = {
   getAssessments,
   getMySchedule,
@@ -516,5 +612,6 @@ module.exports = {
   getMyResults,
   getMyCertificates,
   verifyCertificate,
+  getAdminAnalytics,
   createAssessment,
 };

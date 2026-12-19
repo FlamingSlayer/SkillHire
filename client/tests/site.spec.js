@@ -22,12 +22,11 @@ async function login(page, request, email, password) {
     data: { email, password },
   });
   expect(response.ok(), await response.text()).toBeTruthy();
-  const { accessToken, refreshToken, user } = (await response.json()).data;
-  await page.addInitScript(({ accessToken, refreshToken, user }) => {
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
-    localStorage.setItem('user', JSON.stringify(user));
-  }, { accessToken, refreshToken, user });
+  const { accessToken, refreshToken } = (await response.json()).data;
+  await page.context().addCookies([
+    { name: 'accessToken', value: accessToken, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' },
+    { name: 'refreshToken', value: refreshToken, domain: 'localhost', path: '/api/auth', httpOnly: true, sameSite: 'Lax' },
+  ]);
 }
 
 async function exerciseRoutes(page, routes) {

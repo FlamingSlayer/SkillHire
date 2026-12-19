@@ -9,20 +9,7 @@ export default function OAuthCallbackPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const hash = window.location.hash.replace(/^#/, '');
-    const params = new URLSearchParams(hash);
-    const accessToken = params.get('accessToken');
-    const refreshToken = params.get('refreshToken');
-
-    if (!accessToken || !refreshToken) {
-      setError('Authentication response was incomplete.');
-      return;
-    }
-
-    // Remove tokens from URL bar immediately
-    window.history.replaceState(null, '', window.location.pathname);
-
-    completeOAuthLogin(accessToken, refreshToken)
+    completeOAuthLogin()
       .then((user) => {
         toast.success(`Signed in as ${user.name}`);
         if (user.role === 'employer') navigate('/employer/dashboard', { replace: true });

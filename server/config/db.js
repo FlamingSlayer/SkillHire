@@ -13,16 +13,16 @@ const connectDB = async () => {
     const conn = await mongoose.connect(uri, {
       serverSelectionTimeoutMS: isProd ? 5000 : 2000,
     });
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
+    console.log(`[db] MongoDB connected: ${conn.connection.host}`);
     return conn;
   } catch (error) {
     if (isProd) {
-      console.error('❌ Production MongoDB connection failed:', error.message);
+      console.error('[db] Production MongoDB connection failed:', error.message);
       throw new Error(`Unable to connect to production MongoDB: ${error.message}`, { cause: error });
     }
 
-    console.warn(`⚠️  Local MongoDB Connection Notice: ${error.message}`);
-    console.log('🔄 Starting In-Memory MongoDB Fallback Server...');
+    console.warn(`[db] Local MongoDB unavailable: ${error.message}`);
+    console.log('[db] Starting in-memory MongoDB fallback...');
 
     try {
       const { MongoMemoryServer } = require('mongodb-memory-server');
@@ -33,20 +33,20 @@ const connectDB = async () => {
       const memUri = mongod.getUri();
 
       const conn = await mongoose.connect(memUri);
-      console.log(`✅ In-Memory MongoDB Connected successfully at: ${memUri}`);
+      console.log(`[db] In-memory MongoDB connected at: ${memUri}`);
 
       try {
         const seedDB = require('../seeders/seed');
-        console.log('🌱 Auto-seeding in-memory database with test data...');
+        console.log('[db] Auto-seeding in-memory database...');
         await seedDB();
       } catch (seedErr) {
-        console.warn('⚠️  Auto-seeding notice:', seedErr.message);
+        console.warn('[db] Auto-seeding notice:', seedErr.message);
       }
 
       return conn;
     } catch (memErr) {
-      console.error('❌ In-Memory MongoDB Fallback failed:', memErr.message);
-      console.warn('💡 Tip: Make sure MongoDB is running locally (e.g., net start MongoDB / mongod) OR set MONGODB_URI in server/.env to a cloud database URI (e.g. MongoDB Atlas).');
+      console.error('[db] In-memory MongoDB fallback failed:', memErr.message);
+      console.warn('[db] Start MongoDB locally (net start MongoDB / mongod) or set MONGODB_URI in server/.env.');
       throw new Error('Unable to connect to MongoDB or start the in-memory fallback.', { cause: memErr });
     }
   }

@@ -8,7 +8,8 @@ const rateLimit = require('express-rate-limit');
 const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const { errorHandler } = require('./middleware/error.middleware');
-const { verifyAccessToken } = require('./utils/jwt');
+const { sanitizeRequest } = require('./middleware/sanitize.middleware');
+const { ACCESS_COOKIE, parseCookies, verifyAccessToken } = require('./utils/jwt');
 
 // Load env vars reliably relative to server directory
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -46,9 +47,11 @@ try {
     },
   });
 
-  // Require verified JWT on every Socket.IO connection
+  // Require verified JWT on every Socket.IO connection (Bearer handshake or httpOnly cookie)
   io.use((socket, next) => {
-    const token = socket.handshake.auth?.token;
+    const handshakeToken = socket.handshake.auth?.token;
+    const cookieToken = parseCookies(socket.handshake.headers?.cookie)[ACCESS_COOKIE];
+    const token = (typeof handshakeToken === 'string' && handshakeToken) || cookieToken;
     if (!token || typeof token !== 'string') {
       return next(new Error('Authentication required'));
     }
@@ -121,8 +124,15 @@ try {
   console.log('Socket.io not available, chat will work in polling mode');
 }
 
-// Security middleware
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: isProd ? {
+    directives: {
+      defaultSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  } : false,
+}));
 app.use(cors({
   origin: corsOriginCheck,
   credentials: true,
@@ -167,16 +177,17 @@ app.use('/api/practical-challenges/:id/execute', sensitiveActionLimiter);
 const { handlePaymentWebhook } = require('./controllers/escrow.controller');
 app.post('/api/escrow/webhook', express.raw({ type: 'application/json' }), handlePaymentWebhook);
 
-// Body parsing
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+// Body parsing and input sanitization
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(sanitizeRequest);
 
 // Logging
 if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('dev'));
 }
 
-// API Routes — Existing
+// API Routes
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/workers', require('./routes/worker.routes'));
 app.use('/api/employers', require('./routes/employer.routes'));
@@ -189,7 +200,6 @@ app.use('/api/matching', require('./routes/matching.routes'));
 app.use('/api/notifications', require('./routes/notification.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 
-// API Routes — New Features
 app.use('/api/chat', require('./routes/chat.routes'));
 app.use('/api/portfolio', require('./routes/portfolio.routes'));
 app.use('/api/endorsements', require('./routes/endorsement.routes'));
@@ -244,10 +254,10 @@ const validateProductionEnvironment = () => {
   }
 
   if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-    console.warn('⚠️  Production notice: RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET unset — wallet top-ups and payouts are disabled.');
+    console.warn('[config] RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET unset; wallet top-ups and payouts are disabled.');
   }
   if (!process.env.SMTP_HOST) {
-    console.warn('⚠️  Production notice: SMTP_HOST unset — transactional password reset emails cannot be delivered.');
+    console.warn('[config] SMTP_HOST unset; transactional password reset emails cannot be delivered.');
   }
 };
 

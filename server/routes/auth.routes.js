@@ -3,6 +3,7 @@ const router = express.Router();
 const {
   register,
   login,
+  logout,
   getMe,
   refreshAccessToken,
   forgotPassword,
@@ -24,6 +25,7 @@ router.get('/oauth/:provider', startOAuth);
 router.get('/oauth/:provider/callback', handleOAuthCallback);
 router.post('/register', register);
 router.post('/login', login);
+router.post('/logout', logout);
 router.get('/me', protect, getMe);
 router.post('/refresh', refreshAccessToken);
 router.post('/forgot-password', forgotPassword);

@@ -12,11 +12,10 @@ async function apiLogin(request, email, password) {
 }
 
 async function seedBrowserSession(page, authData) {
-  await page.addInitScript(({ accessToken, refreshToken, user }) => {
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
-    localStorage.setItem('user', JSON.stringify(user));
-  }, authData);
+  await page.context().addCookies([
+    { name: 'accessToken', value: authData.accessToken, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' },
+    { name: 'refreshToken', value: authData.refreshToken, domain: 'localhost', path: '/api/auth', httpOnly: true, sameSite: 'Lax' },
+  ]);
 }
 
 test('full cross-role workflow: practical code challenge, job lifecycle, escrow, top-up & withdrawal', async ({

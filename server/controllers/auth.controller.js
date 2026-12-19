@@ -1,7 +1,15 @@
 const User = require('../models/User');
 const WorkerProfile = require('../models/WorkerProfile');
 const EmployerProfile = require('../models/EmployerProfile');
-const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('../utils/jwt');
+const {
+  REFRESH_COOKIE,
+  parseCookies,
+  generateAccessToken,
+  generateRefreshToken,
+  setAuthCookies,
+  clearAuthCookies,
+  verifyRefreshToken,
+} = require('../utils/jwt');
 const { asyncHandler, apiResponse } = require('../utils/helpers');
 const { isSmtpConfigured, sendPasswordResetEmail } = require('../services/email.service');
 const crypto = require('crypto');
@@ -17,8 +25,8 @@ const register = asyncHandler(async (req, res) => {
   if (typeof name !== 'string' || !name.trim() || typeof email !== 'string' || typeof password !== 'string') {
     return apiResponse(res, 400, false, 'Valid name, email, and password are required');
   }
-  if (password.length < 6 || password.length > 128) {
-    return apiResponse(res, 400, false, 'Password must be between 6 and 128 characters');
+  if (password.length < 8 || password.length > 128) {
+    return apiResponse(res, 400, false, 'Password must be between 8 and 128 characters');
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -60,8 +68,8 @@ const register = asyncHandler(async (req, res) => {
   }
 
   // Generate tokens
-  const accessToken = generateAccessToken(user._id);
-  const refreshToken = generateRefreshToken(user._id);
+  const accessToken = generateAccessToken(user._id, user.tokenVersion);
+  const refreshToken = generateRefreshToken(user._id, user.tokenVersion);
 
   const userData = {
     _id: user._id,
@@ -72,6 +80,7 @@ const register = asyncHandler(async (req, res) => {
     avatar: user.avatar,
   };
 
+  setAuthCookies(res, accessToken, refreshToken);
   apiResponse(res, 201, true, 'Registration successful', {
     user: userData,
     accessToken,
@@ -111,8 +120,8 @@ const login = asyncHandler(async (req, res) => {
   }
 
   // Generate tokens
-  const accessToken = generateAccessToken(user._id);
-  const refreshToken = generateRefreshToken(user._id);
+  const accessToken = generateAccessToken(user._id, user.tokenVersion);
+  const refreshToken = generateRefreshToken(user._id, user.tokenVersion);
 
   const userData = {
     _id: user._id,
@@ -123,6 +132,7 @@ const login = asyncHandler(async (req, res) => {
     avatar: user.avatar,
   };
 
+  setAuthCookies(res, accessToken, refreshToken);
   apiResponse(res, 200, true, 'Login successful', {
     user: userData,
     accessToken,
@@ -157,7 +167,7 @@ const getMe = asyncHandler(async (req, res) => {
  * @access  Public
  */
 const refreshAccessToken = asyncHandler(async (req, res) => {
-  const { refreshToken } = req.body;
+  const refreshToken = req.body?.refreshToken || parseCookies(req.headers.cookie)[REFRESH_COOKIE];
 
   if (!refreshToken || typeof refreshToken !== 'string') {
     return apiResponse(res, 400, false, 'Refresh token is required');
@@ -175,9 +185,14 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
       return apiResponse(res, 403, false, 'Account has been suspended');
     }
 
-    const newAccessToken = generateAccessToken(user._id);
-    const newRefreshToken = generateRefreshToken(user._id);
+    if ((decoded.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      return apiResponse(res, 401, false, 'Session invalidated. Please sign in again.');
+    }
 
+    const newAccessToken = generateAccessToken(user._id, user.tokenVersion);
+    const newRefreshToken = generateRefreshToken(user._id, user.tokenVersion);
+
+    setAuthCookies(res, newAccessToken, newRefreshToken);
     apiResponse(res, 200, true, 'Token refreshed', {
       accessToken: newAccessToken,
       refreshToken: newRefreshToken,
@@ -188,7 +203,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 });
 
 /**
- * @desc    Forgot password — generate reset token
+ * @desc    Forgot password: generate reset token
  * @route   POST /api/auth/forgot-password
  * @access  Public
  */
@@ -241,8 +256,8 @@ const resetPassword = asyncHandler(async (req, res) => {
   if (typeof token !== 'string' || typeof password !== 'string' || !token.trim() || !password) {
     return apiResponse(res, 400, false, 'Token and new password are required');
   }
-  if (password.length < 6 || password.length > 128) {
-    return apiResponse(res, 400, false, 'Password must be between 6 and 128 characters');
+  if (password.length < 8 || password.length > 128) {
+    return apiResponse(res, 400, false, 'Password must be between 8 and 128 characters');
   }
 
   const hashedToken = crypto.createHash('sha256').update(token.trim()).digest('hex');
@@ -259,6 +274,7 @@ const resetPassword = asyncHandler(async (req, res) => {
   user.password = password;
   user.resetPasswordToken = undefined;
   user.resetPasswordExpire = undefined;
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1;
   await user.save();
 
   apiResponse(res, 200, true, 'Password reset successful. You can now log in.');
@@ -522,11 +538,10 @@ const handleOAuthCallback = asyncHandler(async (req, res) => {
     );
   }
 
-  const accessToken = generateAccessToken(user._id);
-  const refreshToken = generateRefreshToken(user._id);
-  return res.redirect(
-    `${primaryClientUrl}/auth/callback#accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}`
-  );
+  const accessToken = generateAccessToken(user._id, user.tokenVersion);
+  const refreshToken = generateRefreshToken(user._id, user.tokenVersion);
+  setAuthCookies(res, accessToken, refreshToken);
+  return res.redirect(`${primaryClientUrl}/auth/callback`);
 });
 
 /**
@@ -552,13 +567,13 @@ const sendEmailVerificationOtp = asyncHandler(async (req, res) => {
   if (smtpReady) {
     await sendEmail({
       to: user.email,
-      subject: 'SkillHire — Verify your email address',
+      subject: 'SkillHire: Verify your email address',
       text: `Your SkillHire verification code is ${otp}. It expires in 15 minutes.`,
       html: `<p>Your SkillHire verification code is:</p><h2 style="letter-spacing:4px">${otp}</h2><p>It expires in 15 minutes.</p>`,
     });
   }
 
-  apiResponse(res, 200, true, smtpReady ? 'Verification code sent to your email.' : 'Verification code generated (SMTP not configured — dev preview code included).', {
+  apiResponse(res, 200, true, smtpReady ? 'Verification code sent to your email.' : 'Verification code generated (SMTP not configured; dev preview code included).', {
     sent: smtpReady,
     ...(process.env.NODE_ENV !== 'production' && !smtpReady ? { devOtp: otp } : {}),
   });
@@ -601,8 +616,8 @@ const confirmEmailVerificationOtp = asyncHandler(async (req, res) => {
  */
 const changePassword = asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
-  if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
-    return apiResponse(res, 400, false, 'New password must be at least 6 characters');
+  if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+    return apiResponse(res, 400, false, 'New password must be between 8 and 128 characters');
   }
   const user = await User.findById(req.user._id).select('+password');
   if (!user) return apiResponse(res, 404, false, 'User not found');
@@ -617,6 +632,7 @@ const changePassword = asyncHandler(async (req, res) => {
     }
   }
   user.password = newPassword;
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1;
   await user.save();
   apiResponse(res, 200, true, 'Password updated successfully');
 });
@@ -633,13 +649,21 @@ const deactivateAccount = asyncHandler(async (req, res) => {
     return apiResponse(res, 400, false, 'Administrator accounts cannot self-deactivate');
   }
   user.isActive = false;
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1;
   await user.save({ validateBeforeSave: false });
+  clearAuthCookies(res);
   apiResponse(res, 200, true, 'Account deactivated');
+});
+
+const logout = asyncHandler(async (_req, res) => {
+  clearAuthCookies(res);
+  apiResponse(res, 200, true, 'Logged out');
 });
 
 module.exports = {
   register,
   login,
+  logout,
   getMe,
   refreshAccessToken,
   forgotPassword,

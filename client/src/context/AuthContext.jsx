@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authAPI } from '../services/api';
+import { disconnectSocket } from '../lib/socket';
 
 const AuthContext = createContext(null);
 
@@ -16,84 +17,63 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const initAuth = async () => {
-      const token = localStorage.getItem('accessToken');
-      const savedUser = localStorage.getItem('user');
-      
-      if (token && savedUser) {
-        try {
-          setUser(JSON.parse(savedUser));
-          const res = await authAPI.getMe();
-          setUser(res.data.data.user);
-          setProfile(res.data.data.profile);
-        } catch (error) {
-          if (error.response?.status === 401) {
-            logout();
-          } else {
-            console.warn('Unable to refresh the current user profile:', error.message);
-          }
+      try {
+        const res = await authAPI.getMe();
+        setUser(res.data.data.user);
+        setProfile(res.data.data.profile);
+      } catch (error) {
+        if (error.response?.status !== 401) {
+          console.warn('Unable to refresh the current user profile:', error.message);
         }
+        setUser(null);
+        setProfile(null);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
     initAuth();
   }, []);
 
   const login = async (email, password) => {
     const res = await authAPI.login({ email, password });
-    const { user: userData, accessToken, refreshToken } = res.data.data;
-    
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-    
+    const { user: userData } = res.data.data;
     setUser(userData);
-    
-    // Fetch full profile
     const profileRes = await authAPI.getMe();
     setProfile(profileRes.data.data.profile);
-    
     return userData;
   };
 
   const register = async (data) => {
     const res = await authAPI.register(data);
-    const { user: userData, accessToken, refreshToken } = res.data.data;
-    
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-    
+    const { user: userData } = res.data.data;
     setUser(userData);
-    
     const profileRes = await authAPI.getMe();
     setProfile(profileRes.data.data.profile);
-    
     return userData;
   };
 
-  const logout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
+  const logout = async () => {
+    try {
+      await authAPI.logout();
+    } catch {
+      // ignore network error during logout
+    }
+    disconnectSocket();
     setUser(null);
     setProfile(null);
   };
 
   const updateUser = (userData) => {
     setUser(userData);
-    localStorage.setItem('user', JSON.stringify(userData));
   };
 
   const updateProfile = (profileData) => {
     setProfile(profileData);
   };
 
-  const completeOAuthLogin = async (accessToken, refreshToken) => {
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
+  const completeOAuthLogin = async () => {
     const res = await authAPI.getMe();
     const userData = res.data.data.user;
-    localStorage.setItem('user', JSON.stringify(userData));
     setUser(userData);
     setProfile(res.data.data.profile);
     return userData;

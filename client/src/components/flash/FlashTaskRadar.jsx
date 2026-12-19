@@ -96,7 +96,7 @@ export default function FlashTaskRadar() {
                   Urgent Turnaround ({task.durationHours || 2}h)
                 </Badge>
                 <h4 className="font-semibold text-sm text-foreground line-clamp-1">
-                  {task.title.replace('⚡ [FLASH] ', '')}
+                  {task.title.replace(/^⚡\s*/, '').replace(/^\[FLASH\]\s*/i, '')}
                 </h4>
               </div>
               <p className="text-xs text-muted-foreground line-clamp-2 max-w-2xl">

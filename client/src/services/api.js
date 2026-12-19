@@ -4,25 +4,14 @@ const API_URL = '/api';
 
 const api = axios.create({
   baseURL: API_URL,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
-
-// Request interceptor — attach access token
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
 
 // Shared promise to prevent concurrent refresh-token race conditions
 let refreshPromise = null;
 
-// Response interceptor — handle token refresh
+// Refresh session cookie on 401
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -33,35 +22,24 @@ api.interceptors.response.use(
       originalRequest &&
       !originalRequest._retry &&
       !originalRequest.url?.includes('/auth/refresh') &&
-      !originalRequest.url?.includes('/auth/login')
+      !originalRequest.url?.includes('/auth/login') &&
+      !originalRequest.url?.includes('/auth/logout')
     ) {
       originalRequest._retry = true;
 
       try {
         if (!refreshPromise) {
-          const refreshToken = localStorage.getItem('refreshToken');
-          if (!refreshToken) throw new Error('No refresh token');
-
           refreshPromise = axios
-            .post(`${API_URL}/auth/refresh`, { refreshToken })
+            .post(`${API_URL}/auth/refresh`, {}, { withCredentials: true })
             .finally(() => {
               refreshPromise = null;
             });
         }
 
-        const res = await refreshPromise;
-        const { accessToken, refreshToken: newRefreshToken } = res.data.data;
-
-        localStorage.setItem('accessToken', accessToken);
-        localStorage.setItem('refreshToken', newRefreshToken);
-
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        await refreshPromise;
         return api(originalRequest);
       } catch (refreshError) {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
-        if (window.location.pathname !== '/login') {
+        if (!originalRequest.url?.includes('/auth/me') && window.location.pathname !== '/login') {
           window.location.href = '/login';
         }
         return Promise.reject(refreshError);
@@ -72,10 +50,10 @@ api.interceptors.response.use(
   }
 );
 
-// ==================== AUTH ====================
 export const authAPI = {
   register: (data) => api.post('/auth/register', data),
   login: (data) => api.post('/auth/login', data),
+  logout: () => api.post('/auth/logout'),
   getMe: () => api.get('/auth/me'),
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
   resetPassword: (data) => api.post('/auth/reset-password', data),
@@ -87,7 +65,6 @@ export const authAPI = {
   deactivateAccount: () => api.post('/auth/deactivate-account'),
 };
 
-// ==================== WORKERS ====================
 export const workerAPI = {
   getProfile: () => api.get('/workers/profile'),
   updateProfile: (data) => api.put('/workers/profile', data),
@@ -100,7 +77,6 @@ export const workerAPI = {
   unlinkGithub: () => api.delete('/workers/unlink-github'),
 };
 
-// ==================== EMPLOYERS ====================
 export const employerAPI = {
   getProfile: () => api.get('/employers/profile'),
   updateProfile: (data) => api.put('/employers/profile', data),
@@ -108,7 +84,6 @@ export const employerAPI = {
   inviteWorker: (data) => api.post('/employers/invite', data),
 };
 
-// ==================== SKILLS ====================
 export const skillAPI = {
   getAll: () => api.get('/skills'),
   create: (data) => api.post('/skills', data),
@@ -121,7 +96,6 @@ export const skillAPI = {
   getDecayAlerts: () => api.get('/skills/decay-alerts'),
 };
 
-// ==================== ASSESSMENTS ====================
 export const assessmentAPI = {
   getAll: () => api.get('/assessments'),
   getById: (id) => api.get(`/assessments/${id}`),
@@ -130,7 +104,6 @@ export const assessmentAPI = {
   create: (data) => api.post('/assessments', data),
 };
 
-// ==================== JOBS ====================
 export const jobAPI = {
   create: (data) => api.post('/jobs', data),
   getAll: (params) => api.get('/jobs', { params }),
@@ -141,7 +114,6 @@ export const jobAPI = {
   delete: (id) => api.delete(`/jobs/${id}`),
 };
 
-// ==================== APPLICATIONS ====================
 export const applicationAPI = {
   apply: (data) => api.post('/applications/apply', data),
   getMyApplications: (params) => api.get('/applications/my-applications', { params }),
@@ -154,7 +126,6 @@ export const applicationAPI = {
   withdraw: (id) => api.delete(`/applications/${id}`),
 };
 
-// ==================== FEEDBACK ====================
 export const feedbackAPI = {
   submit: (data) => api.post('/feedback', data),
   getWorkerFeedback: (id) => api.get(`/feedback/worker/${id}`),
@@ -162,13 +133,11 @@ export const feedbackAPI = {
   getJobFeedback: (jobId) => api.get(`/feedback/job/${jobId}`),
 };
 
-// ==================== MATCHING ====================
 export const matchingAPI = {
   getRecommendedWorkers: (jobId) => api.get(`/matching/workers/${jobId}`),
   getMatchBreakdown: (workerId, jobId) => api.get(`/matching/score/${workerId}/${jobId}`),
 };
 
-// ==================== NOTIFICATIONS ====================
 export const notificationAPI = {
   getAll: (params) => api.get('/notifications', { params }),
   markAsRead: (id) => api.put(`/notifications/${id}/read`),
@@ -176,7 +145,6 @@ export const notificationAPI = {
   getUnreadCount: () => api.get('/notifications/unread-count'),
 };
 
-// ==================== ADMIN ====================
 export const adminAPI = {
   getStats: () => api.get('/admin/stats'),
   getUsers: (params) => api.get('/admin/users', { params }),
@@ -191,7 +159,6 @@ export const adminAPI = {
   getSystemStatus: () => api.get('/admin/system-status'),
 };
 
-// ==================== CHAT ====================
 export const chatAPI = {
   getConversations: () => api.get('/chat/conversations'),
   getMessages: (conversationId, params) => api.get(`/chat/conversations/${conversationId}/messages`, { params }),
@@ -200,7 +167,6 @@ export const chatAPI = {
   getUnreadCount: () => api.get('/chat/unread-count'),
 };
 
-// ==================== PORTFOLIO ====================
 export const portfolioAPI = {
   create: (data) => api.post('/portfolio', data),
   getMyProjects: () => api.get('/portfolio/my-projects'),
@@ -209,14 +175,12 @@ export const portfolioAPI = {
   delete: (id) => api.delete(`/portfolio/${id}`),
 };
 
-// ==================== ENDORSEMENTS ====================
 export const endorsementAPI = {
   endorse: (data) => api.post('/endorsements', data),
   remove: (id) => api.delete(`/endorsements/${id}`),
   getWorkerEndorsements: (workerId) => api.get(`/endorsements/worker/${workerId}`),
 };
 
-// ==================== BOOKMARKS ====================
 export const bookmarkAPI = {
   toggle: (jobId) => api.post('/bookmarks/toggle', { jobId }),
   getMyBookmarks: (params) => api.get('/bookmarks/my-bookmarks', { params }),
@@ -224,13 +188,11 @@ export const bookmarkAPI = {
   isBookmarked: (jobId) => api.get(`/bookmarks/${jobId}`),
 };
 
-// ==================== ANALYTICS ====================
 export const analyticsAPI = {
   getWorkerAnalytics: () => api.get('/analytics/worker'),
   getEmployerAnalytics: () => api.get('/analytics/employer'),
 };
 
-// ==================== DISPUTES ====================
 export const disputeAPI = {
   raise: (data) => api.post('/disputes', data),
   getMyDisputes: () => api.get('/disputes/my-disputes'),
@@ -239,23 +201,18 @@ export const disputeAPI = {
   resolve: (id, data) => api.put(`/disputes/${id}/resolve`, data),
 };
 
-// ==================== LEADERBOARD & RECOMMENDATIONS ====================
 export const leaderboardAPI = {
   getLeaderboard: (params) => api.get('/leaderboard', { params }),
   getRecommendations: (params) => api.get('/leaderboard/recommendations', { params }),
   getSkillGapAnalysis: () => api.get('/leaderboard/skill-gap'),
 };
 
-// ==================== PART 2: UNIQUE KILLER FEATURES ====================
-
-// ⚡ Flash Hire Micro-Tasks
 export const flashJobAPI = {
   create: (data) => api.post('/jobs/flash', data),
   getActive: () => api.get('/jobs/flash/active'),
   claim: (id) => api.post(`/jobs/flash/${id}/claim`),
 };
 
-// ✨ AI Task Scoper & Price Estimator
 export const aiScopeAPI = {
   generateScope: (prompt) => api.post('/jobs/ai-scope', { prompt }),
 };

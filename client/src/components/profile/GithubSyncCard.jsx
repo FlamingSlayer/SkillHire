@@ -138,7 +138,7 @@ export default function GithubSyncCard({ githubStats, onSynced }) {
 
       <CardContent className="p-4 space-y-4">
         {isVerified ? (
-          /* ================= VERIFIED STATE ================= */
+          /* Verified state */
           <div className="space-y-4">
             {/* Stats Overview */}
             <div className="grid grid-cols-3 gap-3">
@@ -218,7 +218,7 @@ export default function GithubSyncCard({ githubStats, onSynced }) {
             </div>
           </div>
         ) : challenge ? (
-          /* ================= STEP 2: OWNERSHIP CHALLENGE PROOF ================= */
+          /* Step 2: ownership challenge proof */
           <div className="space-y-4 p-4 rounded-xl border border-primary/20 bg-primary/5">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -300,7 +300,7 @@ export default function GithubSyncCard({ githubStats, onSynced }) {
             </div>
           </div>
         ) : (
-          /* ================= STEP 1: INITIAL INPUT ================= */
+          /* Step 1: initial input */
           <div className="space-y-3">
             <div className="p-3 rounded-lg bg-secondary/30 border border-border/50 flex items-start gap-2.5 text-xs text-muted-foreground">
               <ShieldCheck size={16} className="text-primary shrink-0 mt-0.5" />

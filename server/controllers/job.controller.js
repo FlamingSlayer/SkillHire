@@ -310,7 +310,7 @@ const createFlashTask = asyncHandler(async (req, res) => {
 
   const job = await Job.create({
     employerId: req.user._id,
-    title: `⚡ [FLASH] ${title.trim()}`,
+    title: `[FLASH] ${title.trim()}`,
     description: description.trim(),
     requiredSkills: requiredSkills || [],
     category,
@@ -398,7 +398,7 @@ const claimFlashTask = asyncHandler(async (req, res) => {
     await createNotification(
       employerUserId,
       'flash-task-claimed',
-      '⚡ Flash Task Claimed!',
+      'Flash Task Claimed',
       `Worker ${req.user.name} has claimed your Flash Task "${job.title}". Real-time workspace is active!`,
       'job',
       job._id
@@ -410,7 +410,7 @@ const claimFlashTask = asyncHandler(async (req, res) => {
     io.emit('flash-task-claimed', { jobId: job._id });
   }
 
-  apiResponse(res, 200, true, '⚡ Flash task claimed successfully! You are now assigned to this task.', {
+  apiResponse(res, 200, true, 'Flash task claimed. You are now assigned to this task.', {
     job,
     assignment,
   });

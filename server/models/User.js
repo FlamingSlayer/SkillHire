@@ -29,7 +29,7 @@ const userSchema = new mongoose.Schema(
         },
         'Password is required',
       ],
-      minlength: [6, 'Password must be at least 6 characters'],
+      minlength: [8, 'Password must be at least 8 characters'],
       select: false, // Don't return password by default
     },
     authProvider: {
@@ -62,6 +62,10 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
     resetPasswordToken: {
       type: String,

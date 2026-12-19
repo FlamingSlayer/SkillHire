@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { applicationAPI, proposalAPI } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -275,9 +276,13 @@ export function WorkerApplicationsPage() {
         })}
 
         {applications.length === 0 && (
-          <Card className="p-8 text-center border-border bg-card">
-            <FileText size={40} className="mx-auto text-muted-foreground mb-3" />
-            <p className="text-muted-foreground text-sm">You haven't applied to any jobs yet.</p>
+          <Card className="p-8 text-center border-border bg-card space-y-3">
+            <FileText size={40} className="mx-auto text-muted-foreground opacity-50" />
+            <p className="font-medium text-foreground">No applications yet</p>
+            <p className="text-muted-foreground text-xs">Explore open contracts matched to your verified skills and send your first proposal.</p>
+            <Link to="/worker/jobs">
+              <Button size="sm">Browse Open Jobs</Button>
+            </Link>
           </Card>
         )}
       </div>

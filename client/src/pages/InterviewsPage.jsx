@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { interviewAPI } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { downloadIcsInvite } from '@/lib/utils';
@@ -49,8 +50,18 @@ export default function InterviewsPage() {
         <div className="py-12 text-center text-sm text-muted-foreground">Loading interviews...</div>
       ) : interviews.length === 0 ? (
         <Card className="border-dashed">
-          <CardContent className="py-12 text-center text-muted-foreground text-sm">
-            No screening interviews scheduled yet.
+          <CardContent className="py-12 text-center space-y-3">
+            <p className="font-medium text-foreground">No screening interviews scheduled yet</p>
+            <p className="text-muted-foreground text-xs">
+              {user?.role === 'employer'
+                ? 'Open any specialist profile to propose a 30-minute screening call.'
+                : 'When a client proposes a screening call, it will appear here with a calendar invite.'}
+            </p>
+            <Link to={user?.role === 'employer' ? '/employer/recommended-workers' : '/worker/jobs'}>
+              <Button size="sm" variant="outline">
+                {user?.role === 'employer' ? 'Find Specialists' : 'Browse Open Jobs'}
+              </Button>
+            </Link>
           </CardContent>
         </Card>
       ) : (

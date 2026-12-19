@@ -289,7 +289,7 @@ test('A-to-Z real-user simulation: brand-new Worker + brand-new Company full lif
   await expect(page).toHaveURL(/\/worker\/dashboard$/, { timeout: 15000 });
 
   await page.goto('/worker/active-jobs', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByText(jobTitle)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: jobTitle })).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: /Submit Deliverable/i }).click();
   await page.getByPlaceholder('Detail completed milestones, tests written, or features implemented...').fill('Implemented UI and backend endpoints with tests.');
   await page.getByPlaceholder('https://github.com/org/repo/pull/1 or https://demo.app').fill('https://github.com/example/realtime-tracker');

@@ -7,7 +7,7 @@ import { FileSignature, Clock, PlusCircle, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function ProjectWorkspaceTools({ jobId, role = 'worker' }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [contract, setContract] = useState(null);
   const [timeLogs, setTimeLogs] = useState([]);
   const [totalHours, setTotalHours] = useState(0);

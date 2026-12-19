@@ -65,7 +65,8 @@ export default function LandingPage() {
 
           {/* Desktop Nav */}
           <nav aria-label="Primary" className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
-            <a href="#open-tasks" className="hover:text-primary transition-colors">Open Tasks</a>
+            <Link to="/jobs" className="hover:text-primary transition-colors">Browse Jobs</Link>
+            <Link to="/talent" className="hover:text-primary transition-colors">Browse Talent</Link>
             <a href="#workflow" className="hover:text-primary transition-colors">Workflow</a>
             <a href="#faq" className="hover:text-primary transition-colors">FAQ</a>
           </nav>

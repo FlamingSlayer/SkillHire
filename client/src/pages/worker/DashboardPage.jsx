@@ -12,6 +12,7 @@ import {
 import { jobAPI, workerAPI, leaderboardAPI } from '@/services/api';
 import toast from 'react-hot-toast';
 import FlashTaskRadar from '@/components/flash/FlashTaskRadar';
+import OnboardingChecklist from '@/components/common/OnboardingChecklist';
 
 export default function WorkerDashboard() {
   const { user, profile } = useAuth();
@@ -96,6 +97,15 @@ export default function WorkerDashboard() {
 
       {/* Urgent Flash Task Radar */}
       <FlashTaskRadar />
+
+      <OnboardingChecklist
+        role="worker"
+        steps={[
+          { label: 'Add photo & headline', to: '/worker/profile', done: Boolean(user?.avatar && workerProfile?.headline) },
+          { label: 'Verify at least 1 skill', to: '/worker/assessments', done: workerSkills.some((s) => s.verificationStatus && s.verificationStatus !== 'unverified') },
+          { label: 'Browse & apply to a job', to: '/worker/jobs', done: (workerProfile?.totalJobsCompleted || 0) > 0 },
+        ]}
+      />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

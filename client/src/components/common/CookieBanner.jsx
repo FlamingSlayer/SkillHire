@@ -42,23 +42,20 @@ export default function CookieBanner() {
       role="region"
       aria-label="Cookie preferences"
       data-no-print="true"
-      className="no-print fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-40 rounded-md bg-card text-card-foreground border border-border shadow-lg p-5"
+      className="no-print fixed bottom-0 left-0 right-0 z-50 bg-card/95 backdrop-blur-sm text-card-foreground border-t border-border shadow-md px-4 py-2.5"
     >
-      <div className="space-y-3">
-        <div>
-          <p className="font-display text-sm font-bold text-foreground">Cookie preferences</p>
-          <p className="text-xs text-muted-foreground leading-relaxed mt-1">
-            We use essential storage for sign-in sessions and optional campaign attribution to measure referrals.{' '}
-            <Link to="/privacy-policy" className="text-primary font-semibold hover:underline">
-              Privacy Policy
-            </Link>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => handleChoice('all')}>
+      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:pr-28">
+        <p className="text-xs text-muted-foreground leading-snug">
+          We use essential storage for sign-in sessions and optional referral analytics.{' '}
+          <Link to="/privacy-policy" className="text-primary font-semibold hover:underline">
+            Privacy Policy
+          </Link>
+        </p>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button size="sm" className="h-7 text-xs px-3" onClick={() => handleChoice('all')}>
             Accept all
           </Button>
-          <Button size="sm" variant="outline" onClick={() => handleChoice('essential')}>
+          <Button size="sm" variant="outline" className="h-7 text-xs px-3" onClick={() => handleChoice('essential')}>
             Essential only
           </Button>
         </div>

@@ -21,10 +21,10 @@ export default function EmailVerificationBanner() {
     setBusy(true);
     try {
       const res = await authAPI.sendEmailVerificationOtp();
-      const devOtp = res.data?.data?.devOtp;
+      const devOtp = import.meta.env.DEV ? res.data?.data?.devOtp : null;
       setStep('sent');
       if (devOtp) {
-        toast.success(`Dev preview code: ${devOtp}`, { duration: 8000 });
+        toast.success(`Verification code (dev): ${devOtp}`, { duration: 8000 });
       } else {
         toast.success('Verification code sent to your email.');
       }

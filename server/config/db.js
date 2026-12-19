@@ -28,6 +28,7 @@ const connectDB = async () => {
       const { MongoMemoryServer } = require('mongodb-memory-server');
       const mongod = await MongoMemoryServer.create({
         binary: { version: process.env.MONGOMS_VERSION || '8.2.6' },
+        instance: { launchTimeout: 30000 },
       });
       const memUri = mongod.getUri();
 

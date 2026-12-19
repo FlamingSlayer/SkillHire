@@ -9,6 +9,7 @@ import {
   ArrowRight, Zap, TrendingUp, Clock, Wallet, Shield
 } from 'lucide-react';
 import { jobAPI, employerAPI } from '@/services/api';
+import OnboardingChecklist from '@/components/common/OnboardingChecklist';
 
 export default function EmployerDashboard() {
   const { user } = useAuth();
@@ -84,6 +85,15 @@ export default function EmployerDashboard() {
       </div>
 
       {/* Stats Grid */}
+      <OnboardingChecklist
+        role="employer"
+        steps={[
+          { label: 'Upload logo & tagline', to: '/employer/profile', done: Boolean(employerProfile?.logo && employerProfile?.tagline) },
+          { label: 'Post your first job', to: '/employer/post-job', done: (employerProfile?.totalJobsPosted || 0) > 0 },
+          { label: 'Browse verified talent', to: '/employer/recommended-workers', done: (employerProfile?.totalJobsCompleted || 0) > 0 },
+        ]}
+      />
+
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {statCards.map((stat) => (
           <Card key={stat.label}>

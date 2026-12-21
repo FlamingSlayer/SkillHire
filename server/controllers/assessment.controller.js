@@ -604,6 +604,84 @@ const getAdminAnalytics = asyncHandler(async (_req, res) => {
   });
 });
 
+// Admin: Flagged proctoring attempts (tab-switch violations)
+const getFlaggedAttempts = asyncHandler(async (_req, res) => {
+  const flagged = await AssessmentResult.find({ cheatingFlag: true })
+    .populate('workerId', 'name email')
+    .populate('assessmentId', 'title')
+    .sort({ completedAt: -1 })
+    .limit(50);
+  apiResponse(res, 200, true, 'Flagged attempts retrieved', { flagged });
+});
+
+// Admin: Get full question bank for an assessment (includes correct answers)
+const getAssessmentQuestionsAdmin = asyncHandler(async (req, res) => {
+  const assessment = await Assessment.findById(req.params.id).populate('skillId', 'name');
+  if (!assessment) return apiResponse(res, 404, false, 'Assessment not found');
+  const questions = await AssessmentQuestion.find({ assessmentId: assessment._id }).sort({ order: 1, createdAt: 1 });
+  apiResponse(res, 200, true, 'Questions retrieved', { assessment, questions });
+});
+
+// Admin: Add question to an assessment
+const addAssessmentQuestion = asyncHandler(async (req, res) => {
+  const { questionText, options, difficulty = 'medium', points = 1 } = req.body;
+  if (!questionText || !String(questionText).trim() || !Array.isArray(options) || options.length < 2) {
+    return apiResponse(res, 400, false, 'Question text and at least 2 options are required');
+  }
+  if (!options.some((o) => o && o.isCorrect)) {
+    return apiResponse(res, 400, false, 'At least one option must be marked correct');
+  }
+  const assessment = await Assessment.findById(req.params.id);
+  if (!assessment) return apiResponse(res, 404, false, 'Assessment not found');
+
+  const count = await AssessmentQuestion.countDocuments({ assessmentId: assessment._id });
+  const question = await AssessmentQuestion.create({
+    assessmentId: assessment._id,
+    questionText: String(questionText).trim(),
+    options: options.map((o) => ({ text: String(o.text || '').trim(), isCorrect: Boolean(o.isCorrect) })),
+    difficulty: ['easy', 'medium', 'hard'].includes(difficulty) ? difficulty : 'medium',
+    points: Math.max(1, Number(points) || 1),
+    order: count,
+  });
+  assessment.totalQuestions = count + 1;
+  await assessment.save();
+  apiResponse(res, 201, true, 'Question added', { question, totalQuestions: assessment.totalQuestions });
+});
+
+// Admin: Update a question
+const updateAssessmentQuestion = asyncHandler(async (req, res) => {
+  const { questionText, options, difficulty, points } = req.body;
+  const question = await AssessmentQuestion.findOne({ _id: req.params.questionId, assessmentId: req.params.id });
+  if (!question) return apiResponse(res, 404, false, 'Question not found');
+
+  if (typeof questionText === 'string' && questionText.trim()) {
+    question.questionText = questionText.trim();
+  }
+  if (Array.isArray(options) && options.length >= 2) {
+    if (!options.some((o) => o && o.isCorrect)) {
+      return apiResponse(res, 400, false, 'At least one option must be marked correct');
+    }
+    question.options = options.map((o) => ({ text: String(o.text || '').trim(), isCorrect: Boolean(o.isCorrect) }));
+  }
+  if (['easy', 'medium', 'hard'].includes(difficulty)) {
+    question.difficulty = difficulty;
+  }
+  if (points !== undefined) {
+    question.points = Math.max(1, Number(points) || 1);
+  }
+  await question.save();
+  apiResponse(res, 200, true, 'Question updated', { question });
+});
+
+// Admin: Delete a question
+const deleteAssessmentQuestion = asyncHandler(async (req, res) => {
+  const deleted = await AssessmentQuestion.findOneAndDelete({ _id: req.params.questionId, assessmentId: req.params.id });
+  if (!deleted) return apiResponse(res, 404, false, 'Question not found');
+  const totalQuestions = await AssessmentQuestion.countDocuments({ assessmentId: req.params.id });
+  await Assessment.findByIdAndUpdate(req.params.id, { totalQuestions });
+  apiResponse(res, 200, true, 'Question deleted', { totalQuestions });
+});
+
 module.exports = {
   getAssessments,
   getMySchedule,
@@ -613,5 +691,10 @@ module.exports = {
   getMyCertificates,
   verifyCertificate,
   getAdminAnalytics,
+  getFlaggedAttempts,
+  getAssessmentQuestionsAdmin,
+  addAssessmentQuestion,
+  updateAssessmentQuestion,
+  deleteAssessmentQuestion,
   createAssessment,
 };

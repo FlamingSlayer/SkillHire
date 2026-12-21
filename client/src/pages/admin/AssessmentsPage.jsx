@@ -9,11 +9,14 @@ import {
   ClipboardList, Plus, Clock, Target, CheckCircle2,
   HelpCircle, Trash2, ShieldAlert, Sparkles
 } from 'lucide-react';
+import QuestionManagerModal from '@/components/admin/QuestionManagerModal';
 import toast from 'react-hot-toast';
 
 export function AdminAssessmentsPage() {
   const [assessments, setAssessments] = useState([]);
   const [analytics, setAnalytics] = useState(null);
+  const [flagged, setFlagged] = useState([]);
+  const [managingAssessment, setManagingAssessment] = useState(null);
   const [skills, setSkills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -52,13 +55,15 @@ export function AdminAssessmentsPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [assRes, skillRes, analyticsRes] = await Promise.all([
+      const [assRes, skillRes, analyticsRes, flaggedRes] = await Promise.all([
         assessmentAPI.getAll(),
         skillAPI.getAll(),
         assessmentAPI.getAdminAnalytics().catch(() => null),
+        assessmentAPI.getFlaggedAttempts().catch(() => null),
       ]);
       setAssessments(assRes.data.data.assessments || []);
       if (analyticsRes?.data?.data) setAnalytics(analyticsRes.data.data);
+      if (flaggedRes?.data?.data) setFlagged(flaggedRes.data.data.flagged || []);
       const allSkills = skillRes.data.data.skills || [];
       setSkills(allSkills);
       if (allSkills.length > 0) {
@@ -415,12 +420,43 @@ export function AdminAssessmentsPage() {
 
               <div className="flex justify-between items-center text-xs text-muted-foreground pt-1">
                 <span>{a.totalQuestions ?? 0} questions</span>
-                <span className="text-[11px]">Proctored L2</span>
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setManagingAssessment(a)}>
+                  Manage Questions
+                </Button>
               </div>
             </CardContent>
           </Card>
         ))}
       </div>
+
+      {flagged.length > 0 && (
+        <Card className="border-rose-500/30">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2 text-rose-500">
+              <ShieldAlert size={16} /> Flagged Proctoring Attempts ({flagged.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {flagged.slice(0, 10).map((f) => (
+              <div key={f._id} className="flex items-center justify-between gap-2 text-xs rounded-md border border-border p-2.5">
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground truncate">{f.workerId?.name || 'Worker'} · {f.assessmentId?.title || 'Assessment'}</p>
+                  <p className="text-muted-foreground">{f.proctorNotes}</p>
+                </div>
+                <Badge variant="destructive" className="shrink-0">{f.tabSwitchCount} switches</Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {managingAssessment && (
+        <QuestionManagerModal
+          assessment={managingAssessment}
+          onClose={() => setManagingAssessment(null)}
+          onChanged={fetchData}
+        />
+      )}
     </div>
   );
 }

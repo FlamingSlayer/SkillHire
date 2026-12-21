@@ -69,6 +69,7 @@ const seedDB = async () => {
       { name: 'Next.js', category: 'Development' },
       { name: 'HTML/CSS', category: 'Development' },
       { name: 'MongoDB', category: 'Database' },
+      { name: 'SQL', category: 'Database' },
       { name: 'MySQL', category: 'Database' },
       { name: 'PostgreSQL', category: 'Database' },
       { name: 'Redis', category: 'Database' },

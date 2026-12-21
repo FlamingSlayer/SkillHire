@@ -5,6 +5,9 @@ const coreWebBank = require('./banks/coreWeb');
 const backendDataBank = require('./banks/backendData');
 const devopsToolsCatalog = require('./banks/devopsTools');
 const frontendTestingCatalog = require('./banks/frontendTesting');
+const jvmWebLanguagesCatalog = require('./banks/jvmWebLanguages');
+const vueDataCachingCatalog = require('./banks/vueDataCaching');
+const mobileQaCatalog = require('./banks/mobileQa');
 
 const EXTRA_BANKS = { ...coreWebBank, ...backendDataBank };
 
@@ -793,7 +796,13 @@ const ASSESSMENT_CATALOG = [
 ];
 
 // Append full 30-question skill catalogs and standardize all assessments to 25-minute timer
-ASSESSMENT_CATALOG.push(...devopsToolsCatalog, ...frontendTestingCatalog);
+ASSESSMENT_CATALOG.push(
+  ...devopsToolsCatalog,
+  ...frontendTestingCatalog,
+  ...jvmWebLanguagesCatalog,
+  ...vueDataCachingCatalog,
+  ...mobileQaCatalog
+);
 ASSESSMENT_CATALOG.forEach((item) => {
   item.timeLimit = 25;
   const extras = EXTRA_BANKS[item.skillName];
@@ -808,7 +817,10 @@ ASSESSMENT_CATALOG.forEach((item) => {
   }
 });
 
-const ensureDefaultAssessments = async () => {
+let catalogSynced = false;
+let syncPromise = null;
+
+const runCatalogSync = async () => {
   const skills = await Skill.find({});
   const skillByName = {};
   skills.forEach((s) => {
@@ -816,8 +828,12 @@ const ensureDefaultAssessments = async () => {
   });
 
   for (const item of ASSESSMENT_CATALOG) {
-    const skillId = skillByName[item.skillName.toLowerCase()];
-    if (!skillId) continue;
+    let skillId = skillByName[item.skillName.toLowerCase()];
+    if (!skillId) {
+      const created = await Skill.create({ name: item.skillName, category: 'Database' });
+      skillId = created._id;
+      skillByName[item.skillName.toLowerCase()] = skillId;
+    }
 
     const existing = await Assessment.findOne({ title: item.title });
     if (existing) {
@@ -866,6 +882,17 @@ const ensureDefaultAssessments = async () => {
       }))
     );
   }
+  catalogSynced = true;
+};
+
+const ensureDefaultAssessments = async () => {
+  if (catalogSynced) return;
+  if (!syncPromise) {
+    syncPromise = runCatalogSync().finally(() => {
+      syncPromise = null;
+    });
+  }
+  return syncPromise;
 };
 
 module.exports = {
